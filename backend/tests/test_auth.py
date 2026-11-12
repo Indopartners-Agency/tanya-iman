@@ -74,6 +74,70 @@ async def test_verify_google_id_token_success():
 
 
 @pytest.mark.asyncio
+async def test_verify_google_access_token_success():
+    fake_token = "ya29.a0ARrdaM_fake_access_token_123"
+    fake_tokeninfo = {
+        "audience": "1044050797112-rcb0in38u14enk2q4p47ij6t1370vum8.apps.googleusercontent.com",
+        "user_id": "9876543210",
+        "email": "access_seeker@example.com",
+        "scope": "openid email profile",
+    }
+
+    class MockResponse:
+        status_code = 200
+
+        def json(self):
+            return fake_tokeninfo
+
+    class MockAsyncClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def get(self, url, params=None):
+            return MockResponse()
+
+    with patch("httpx.AsyncClient", return_value=MockAsyncClient()):
+        principal = await verify_token(fake_token)
+        assert principal.uid == "google_9876543210"
+        assert principal.auth_method == AuthMethod.google
+        assert principal.email == "access_seeker@example.com"
+
+
+@pytest.mark.asyncio
+async def test_verify_google_access_token_mismatch():
+    fake_token = "ya29.a0ARrdaM_mismatch_token"
+    fake_tokeninfo = {
+        "audience": "other-unauthorized-client-id.apps.googleusercontent.com",
+        "user_id": "9876543210",
+    }
+
+    class MockResponse:
+        status_code = 200
+
+        def json(self):
+            return fake_tokeninfo
+
+    class MockAsyncClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def get(self, url, params=None):
+            return MockResponse()
+
+    with (
+        patch("httpx.AsyncClient", return_value=MockAsyncClient()),
+        pytest.raises(InvalidTokenError, match="audience mismatch"),
+    ):
+        await verify_token(fake_token)
+
+
+@pytest.mark.asyncio
 async def test_verify_firebase_id_token_google_provider():
     fake_payload = {
         "iss": "https://securetoken.google.com/project-philip-501910",

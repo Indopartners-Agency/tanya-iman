@@ -56,6 +56,40 @@ def _decode_unverified_claims(token: str) -> dict[str, Any]:
 async def _verify_google_token(token: str) -> Principal:
     settings = get_settings()
     audience = settings.google_client_id.strip() or None
+
+    # Google OAuth2 Access Token (e.g. from popup flow initTokenClient)
+    if token.startswith("ya29."):
+        import httpx
+
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(
+                    "https://oauth2.googleapis.com/tokeninfo",
+                    params={"access_token": token},
+                )
+                if resp.status_code != 200:
+                    raise InvalidTokenError(
+                        f"Google access token invalid (status {resp.status_code})"
+                    )
+                data = resp.json()
+                token_aud = data.get("audience") or data.get("issued_to")
+                if audience and token_aud and token_aud != audience:
+                    raise InvalidTokenError("Google access token audience mismatch")
+                user_id = data.get("user_id") or data.get("sub")
+                if not user_id:
+                    raise InvalidTokenError("Google access token missing user id")
+                email = data.get("email")
+                return Principal(
+                    uid=f"google_{user_id}",
+                    auth_method=AuthMethod.google,
+                    email=email,
+                )
+        except InvalidTokenError:
+            raise
+        except Exception as exc:
+            raise InvalidTokenError(f"Google access token verification error: {exc}") from exc
+
+    # Google ID Token (JWT)
     try:
         claims = google_id_token.verify_oauth2_token(
             token,
@@ -129,6 +163,9 @@ async def verify_token(token: str) -> Principal:
         if not (settings.is_development and settings.auth_allow_insecure_dev_tokens):
             raise InvalidTokenError("dev tokens are rejected outside development")
         return _parse_dev_token(token)
+
+    if token.startswith("ya29."):
+        return await _verify_google_token(token)
 
     # Inspect token issuer to route to either Google ID Token or Firebase ID Token verifier
     claims = _decode_unverified_claims(token)

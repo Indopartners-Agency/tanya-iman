@@ -18,6 +18,10 @@ const googleAuth = useGoogleAuth()
 const guestBusy = ref(false)
 const busy = computed(() => guestBusy.value || googleAuth.busy.value)
 
+onMounted(() => {
+  googleAuth.initOneTap()
+})
+
 async function continueAsGuest() {
   guestBusy.value = true
   try {
