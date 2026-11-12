@@ -4,16 +4,18 @@ Ad-hoc tasks and tactical work. Phased roadmap stays in [Project Implementation 
 
 **Resolution order:** [waves.md](waves.md) (waves by cross-cutting impact). **Design / implementation plans:** [plans/](plans/).
 
-**Last updated:** 2026-10-26 — Waves 1, 2, 3, 5, 6, 7 & 8 shipped; SMS & WhatsApp OTP (Wave 4) deferred on hold.
+**Last updated:** 2026-11-12 — Waves 1, 2, 3, 5, 6, 7, 8 & 9 shipped; Wave 10 active; SMS & WhatsApp OTP (Wave 4) deferred / superseded by Google Sign-In.
 
 ---
 
-## Status & What's Next *(2026-10-26)*
+## Status & What's Next *(2026-11-12)*
 
-**Active:** **0** active waves · **1** on hold wave (Wave 4) · **7 waves shipped**.
+**Active:** **1** active wave (Wave 10) · **1** on hold wave (Wave 4) · **8 waves shipped**.
 
 | Priority | Wave / Item | Status | What |
 |----------|-------------|--------|------|
+| **Active** | **Wave 10** | active | Seeker Google Sign-In & Ingestion Pipeline Automation: Replace SMS login with Google Sign-In, Admin live crawler background trigger, and scheduled Cloud Run Ingestion Job — **BL-AUTH-005**, **BL-OPS-002** |
+| **Shipped** | **Wave 9** | completed | Client Feedback & RAG Engine Refinement: Multi-turn topic isolation, non-article URL filter, 350-word cap, strict answer terminology normalization — **BL-ENG-006**, **BL-CORP-005**, **BL-ENG-007**, **BL-ENG-008** |
 | **Shipped** | **Wave 8** | completed | PRD & UX Audit Remediation: Admin route guard, live corpus citations & V1–V4 editor validation, gap/topic/cluster refinements, unified review queue & question diagnostics, question filters & CSV export, interactive settings & ingestion controls, seeker chat persistence & answer states, RAG validator fallback — **BL-SEC-003**, **BL-ENG-005**, **BL-ADMIN-007** – **BL-ADMIN-011**, **BL-UI-001** |
 | **Shipped** | **Wave 1** | completed | Foundation & Nuxt Shell: Pydantic schemas, storage layer parity, topics/config seeder, automated test suites (Phase 1) |
 | **Shipped** | **Wave 2** | completed | Dev Cloud Deployment: Cloud Run backend, Firebase hosting (seeker + admin), `deploy.sh` script, named Firestore (`tanya-iman`) |
@@ -26,6 +28,22 @@ Ad-hoc tasks and tactical work. Phased roadmap stays in [Project Implementation 
 ---
 
 ## Current Wave Backlog
+
+### Active — Wave 10 (Seeker Google Sign-In & Ingestion Pipeline Automation)
+
+| Wave | ID | Status | Title |
+|------|-----|--------|-------|
+| **10** | [BL-AUTH-005](#bl-auth-005--seeker-google-sign-in-integration-replacing-sms-login) | active | Seeker Google Sign-In integration replacing SMS login |
+| **10** | [BL-OPS-002](#bl-ops-002--background-crawler-execution-for-admin-pengaturan--scheduled-cloud-run-ingestion-job) | active | Background crawler execution for Admin Pengaturan & scheduled Cloud Run Ingestion Job |
+
+### Archive — Wave 9 (shipped 2026-11-04 in `354628c`)
+
+| Wave | ID | Status | Title |
+|------|-----|--------|-------|
+| **9** | [BL-ENG-006](#bl-eng-006--multi-turn-topic-shift-detection-and-conversation-history-context-isolation) | ~~completed~~ | Multi-turn topic shift detection and conversation history context isolation |
+| **9** | [BL-CORP-005](#bl-corp-005--crawler-sitemap-and-retriever-exclusion-of-non-article-index--category-pages) | ~~completed~~ | Crawler, sitemap, and retriever exclusion of non-article index & category pages |
+| **9** | [BL-ENG-007](#bl-eng-007--biblical-perspective-balancing-and-350-word-answer-limit) | ~~completed~~ | Biblical perspective balancing (60–75% Bible/Isa focus) & 350-word answer limit |
+| **9** | [BL-ENG-008](#bl-eng-008--terminology-policy-alignment-corpus-flag-clearance--answer-normalization) | ~~completed~~ | Terminology policy alignment: corpus flag clearance & answer normalization |
 
 ### Archive — Wave 8 (shipped 2026-10-26)
 
@@ -68,6 +86,14 @@ Ad-hoc tasks and tactical work. Phased roadmap stays in [Project Implementation 
 ### Seeker Authentication & Identity
 
 Seeker identity, guest access, SMS & WhatsApp OTP, account conversion.
+
+#### Active
+
+##### BL-AUTH-005 — Seeker Google Sign-In integration replacing SMS login
+- **Status:** active
+- **Created:** 2026-11-04
+- **Updated:** 2026-11-12
+- **Notes:** **Wave 10.** PRD F-2, F-4 & F-25. Replaces phone/SMS login with Google Sign-In on the seeker landing page (`web/app/pages/index.vue`) and auth store (`web/app/stores/auth.ts`). Integrates Google Identity Services / Firebase Auth Google provider for cross-device session resumption, and validates Google/Firebase ID tokens in `backend/services/auth.py` (`_verify_firebase_token` or Google OAuth token verifier).
 
 #### On Hold
 
@@ -141,6 +167,27 @@ Classification, curated answers, generation, compliance validators, and evaluati
 
 #### Archive
 
+##### BL-ENG-006 — Multi-turn topic shift detection and conversation history context isolation
+- **Status:** completed
+- **Created:** 2026-11-04
+- **Completed:** 2026-11-04
+- **Updated:** 2026-11-04
+- **Notes:** **Wave 9.** PRD F-8, F-10 & F-11 (`354628c`). Enhanced `backend/engine/retriever.py` with `is_followup_question()` and `extract_relevant_context_turns()`. Expanded theological keyword regex (`_THEOLOGY_SUBJECT_RE`) to cover Indonesian verbal prefixes (`(?:ber)?puasa`, `(?:ber)?doa`, `(?:meny)?embah`, `(?:ke)?tuhan(?:an)?`, etc.). Inquiries with distinct standalone theology topics are isolated so prior chat turns do not contaminate vector embedding queries or composer prompt context.
+
+##### BL-ENG-007 — Biblical perspective balancing and 350-word answer limit
+- **Status:** completed
+- **Created:** 2026-11-04
+- **Completed:** 2026-11-04
+- **Updated:** 2026-11-04
+- **Notes:** **Wave 9.** PRD F-11, F-12, F-28 (`354628c`). Updated `backend/config/prompts/composer.txt` and `repair.txt` instructions to calibrate theological perspective: answers must dedicate 60–75% of content to Biblical teaching and Isa Al-Masih, utilizing Islamic perspectives solely as an empathetic opening bridge (25–40%). Expanded maximum answer length from 250 words to 350 words in `backend/services/text.py` (`MAX_WORDS = 350`), `web/shared/src/word-count.ts`, and `web/admin/locales/id.json`.
+
+##### BL-ENG-008 — Terminology policy alignment: corpus flag clearance & answer normalization
+- **Status:** completed
+- **Created:** 2026-11-04
+- **Completed:** 2026-11-04
+- **Updated:** 2026-11-04
+- **Notes:** **Wave 9.** PRD F-28 & AI Spec §8.2 (`354628c`). Reconciled terminology policy: per client guidance, historical/original terminology ("Tuhan", "Yesus") in source ministry articles is permitted and no longer auto-flagged during ingestion (cleared 1,083 redundant flags from Firestore `flagged_chunks`). However, AI-generated answers remain strictly governed: added `normalize_answer_terminology` in `backend/engine/composer.py` to deterministically normalize all instances of "Yesus" $\to$ "Isa Al-Masih" and "Tuhan" $\to$ "Allah" before returning answers to seekers.
+
 ##### BL-ENG-005 — RAG validator post-repair fallback source and failure code preservation
 - **Status:** completed
 - **Created:** 2026-10-26
@@ -183,6 +230,13 @@ Classification, curated answers, generation, compliance validators, and evaluati
 Crawler, chunker, embeddings, vector retriever.
 
 #### Archive
+
+##### BL-CORP-005 — Crawler, sitemap, and retriever exclusion of non-article index & category pages
+- **Status:** completed
+- **Created:** 2026-11-04
+- **Completed:** 2026-11-04
+- **Updated:** 2026-11-04
+- **Notes:** **Wave 9.** PRD F-14, F-41 (`354628c`). Added `is_non_article_page()` in `backend/ingestion/crawler.py` to identify and filter out index, archive, category, and infographic listing URLs (e.g., `/daftar-artikel/`, `/alkitab-infographic`, `/category/*`, `/author/*`). Updated sitemap discovery in `backend/ingestion/run.py` to skip non-post sitemaps. Implemented query-time retriever filter in `backend/engine/retriever.py` and `backend/routers/admin_data.py`, and decommissioned 369 index/category chunks in Firestore (`tanya-iman`), guaranteeing that citations only ever point to specific standalone articles.
 
 ##### BL-CORP-001 — Five-site crawler with change detection and allowlist
 - **Status:** completed
@@ -317,6 +371,14 @@ Seeker chat interface, privacy navigation, answer states, embedded widget, Andro
 ### Operations & Deployments
 
 Cloud Run, Firebase Hosting, environments, CI/CD.
+
+#### Active
+
+##### BL-OPS-002 — Background crawler execution for Admin Pengaturan & scheduled Cloud Run Ingestion Job
+- **Status:** active
+- **Created:** 2026-11-04
+- **Updated:** 2026-11-12
+- **Notes:** **Wave 10.** PRD F-43 & Admin UX §14. Connects the Admin Pengaturan manual ingestion trigger (`POST /api/v1/admin/ingestion/run`) to execute the crawler asynchronously as a background task and expose live progress states (`idle`, `running`, `completed`). Deploys the weekly scheduled Cloud Run Job (`tanya-iman-ingestion`) and Cloud Scheduler trigger via `./deploy.sh ingestion --env dev --project-id project-philip-501910`.
 
 #### Archive
 

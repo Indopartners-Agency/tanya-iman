@@ -2,21 +2,23 @@
 
 Tactical **order of work** for open and scheduled items in [backlog.md](backlog.md). Strategic phases stay in [Project Implementation Plan](../project-implementation-plan.md) (PIP).
 
-**Last updated:** 2026-10-26 — Waves 1, 2, 3, 5, 6, 7 & 8 shipped; Wave 4 (Phone & OTP Auth) deferred to backlog on hold.
+**Last updated:** 2026-11-12 — Waves 1, 2, 3, 5, 6, 7, 8 & 9 shipped; Wave 10 active; Wave 4 (Phone & OTP Auth) deferred/superseded by Google Sign-In.
 
 ---
 
-## What's Next *(2026-10-26)*
+## What's Next *(2026-11-12)*
 
 | # | Wave | Status | Scope |
 |---|------|--------|-------|
-| — | **Wave 1** | ✅ shipped | Foundation & Nuxt Shell — Pydantic schemas, storage layer parity, topics/config seeder, automated unit tests (**BL-FOUND-001**, **BL-AUTH-000**) |
-| — | **Wave 2** | ✅ shipped | Dev Cloud Infrastructure — Cloud Run backend, Firebase hosting (seeker + admin), `deploy.sh` (**BL-OPS-001**) |
-| — | **Wave 3** | ✅ shipped | Admin Authentication & Security Hardening — JWT login, refresh token, bcrypt, dual-layer RBAC, super_admin bootstrap, portal session store (**BL-SEC-001**, **BL-SEC-002**) |
-| — | **Wave 5** | ✅ shipped | Corpus Ingestion & RAG Pipeline — 5-site crawler, token chunker, Vertex AI multilingual embeddings, Firestore vector retriever (**BL-CORP-001**, **BL-CORP-002**, **BL-CORP-003**, **BL-CORP-004**) |
-| — | **Wave 6** | ✅ shipped | Production Answer Engine — Classifier, curated override, composer, compliance validators (V1–V5), and pipeline integration (**BL-ENG-001**, **BL-ENG-002**, **BL-ENG-003**, **BL-ENG-004**) |
-| — | **Wave 7** | ✅ shipped | Editorial Surface & Admin Portal — Question review, live chunk diagnostics, topic metrics, curated editor, live clustering pipeline & backfill, gaps, question delete, CORS fix, and audit logs (**BL-ADMIN-001** – **BL-ADMIN-006**) |
+| **10** | **Wave 10** | ⏳ active | Seeker Google Sign-In & Ingestion Automation — Replace SMS login with Google Sign-In, Admin live crawler background trigger, and scheduled Cloud Run Ingestion Job (**BL-AUTH-005**, **BL-OPS-002**) |
+| — | **Wave 9** | ✅ shipped | Client Feedback & RAG Engine Refinement — Multi-turn topic isolation, non-article URL filter, 350-word cap, and strict answer terminology normalization (**BL-ENG-006**, **BL-CORP-005**, **BL-ENG-007**, **BL-ENG-008**) |
 | — | **Wave 8** | ✅ shipped | PRD & UX Compliance Audit Remediation — Admin route protection, real corpus citations & V1–V4 validation, gap/topic/cluster refinements, unified review queue & question diagnostics, question filters & CSV export, interactive settings & ingestion controls, seeker chat persistence & answer states, RAG validator fallback (**BL-SEC-003**, **BL-ENG-005**, **BL-ADMIN-007** – **BL-ADMIN-011**, **BL-UI-001**) |
+| — | **Wave 7** | ✅ shipped | Editorial Surface & Admin Portal — Question review, live chunk diagnostics, topic metrics, curated editor, live clustering pipeline & backfill, gaps, question delete, CORS fix, and audit logs (**BL-ADMIN-001** – **BL-ADMIN-006**) |
+| — | **Wave 6** | ✅ shipped | Production Answer Engine — Classifier, curated override, composer, compliance validators (V1–V5), and pipeline integration (**BL-ENG-001**, **BL-ENG-002**, **BL-ENG-003**, **BL-ENG-004**) |
+| — | **Wave 5** | ✅ shipped | Corpus Ingestion & RAG Pipeline — 5-site crawler, token chunker, Vertex AI multilingual embeddings, Firestore vector retriever (**BL-CORP-001**, **BL-CORP-002**, **BL-CORP-003**, **BL-CORP-004**) |
+| — | **Wave 3** | ✅ shipped | Admin Authentication & Security Hardening — JWT login, refresh token, bcrypt, dual-layer RBAC, super_admin bootstrap, portal session store (**BL-SEC-001**, **BL-SEC-002**) |
+| — | **Wave 2** | ✅ shipped | Dev Cloud Infrastructure — Cloud Run backend, Firebase hosting (seeker + admin), `deploy.sh` (**BL-OPS-001**) |
+| — | **Wave 1** | ✅ shipped | Foundation & Nuxt Shell — Pydantic schemas, storage layer parity, topics/config seeder, automated unit tests (**BL-FOUND-001**, **BL-AUTH-000**) |
 | **4** | **Wave 4** | ⏸️ on_hold | Live Phone Auth (SMS & WhatsApp OTP) & Guest Conversion — (**BL-AUTH-001**, **BL-AUTH-002**, **BL-AUTH-003**, **BL-AUTH-004**) |
 
 ---
@@ -206,3 +208,42 @@ Tactical **order of work** for open and scheduled items in [backlog.md](backlog.
 | ~~**BL-ADMIN-011**~~ | ~~Interactive settings (`contact_*` & system config), ingestion status/trigger API, admin account management & audit log filters~~ | completed |
 | ~~**BL-UI-001**~~ | ~~Seeker chat session persistence across `/privasi` & reload, `emotional_deferral` card, and tappable `tel:` crisis links~~ | completed |
 | ~~**BL-ENG-005**~~ | ~~RAG validator post-repair fallback source (`AnswerSource.error`, non-likeable) and full failure code preservation~~ | completed |
+
+---
+
+### Wave 9 — Client Feedback & RAG Engine Refinement ✅ *(closed 2026-11-04 in `354628c`)*
+
+**Status:** completed
+
+**Impact:** [AI Answer Engine & Evaluation](backlog.md#ai-answer-engine--evaluation) + [Corpus & Knowledge Base](backlog.md#corpus--knowledge-base) — PRD F-11–F-15, F-28, F-41.
+
+**Shipped:**
+- **Multi-turn Topic Isolation**: Enhanced `backend/engine/retriever.py` (`is_followup_question`, `extract_relevant_context_turns`) and `backend/engine/composer.py` so inquiries introducing fresh theological topics (e.g. asking about fasting, then Trinity, then *"Siapakah Isa?"*) do not carry previous turns into query embeddings or answer grounding.
+- **Non-Article Index & Category URL Exclusion**: Added `is_non_article_page()` in `backend/ingestion/crawler.py` and filtered out non-post sitemaps (`page-sitemap`, `category-sitemap`, `post_tag-sitemap`) in `backend/ingestion/run.py`. Added query-time defense-in-depth gate in `backend/engine/retriever.py` and disabled 369 index/category chunks in Firestore (`tanya-iman`), guaranteeing seeker citations only link to full articles.
+- **Biblical Perspective Calibration & 350-Word Cap**: Updated `composer.txt` and `repair.txt` prompts to mandate 60–75% Biblical teaching on Isa Al-Masih (limiting Islamic context to a 25–40% opening bridge). Expanded `MAX_WORDS` limit from 250 to 350 across backend validator, word count utility, and admin locales.
+- **Strict Terminology Alignment**: Cleaned up 1,083 crawler-flagged chunks in Firestore per client guidance (permitting historical terms in source corpus), while enforcing strict runtime normalization (`Yesus` $\to$ `Isa Al-Masih`, `Tuhan` $\to$ `Allah`) in AI answers via `normalize_answer_terminology` in `backend/engine/composer.py`.
+- Verified with 139 passing backend unit tests (`uv run pytest`) and 83 passing frontend tests (`npm test`).
+
+| ID | Title | Status |
+|----|-------|--------|
+| ~~**BL-ENG-006**~~ | ~~Multi-turn topic shift detection and conversation history context isolation~~ | completed |
+| ~~**BL-CORP-005**~~ | ~~Crawler, sitemap, and retriever exclusion of non-article index & category pages~~ | completed |
+| ~~**BL-ENG-007**~~ | ~~Biblical perspective balancing (60–75% Bible/Isa focus) & 350-word answer limit~~ | completed |
+| ~~**BL-ENG-008**~~ | ~~Terminology policy alignment: corpus flag clearance & answer normalization~~ | completed |
+
+---
+
+### Wave 10 — Seeker Google Sign-In & Ingestion Pipeline Automation ⏳ *(active)*
+
+**Status:** active
+
+**Impact:** [Seeker Authentication & Identity](backlog.md#seeker-authentication--identity) + [Operations & Deployments](backlog.md#operations--deployments).
+
+**In Progress:**
+- **Seeker Google Sign-In**: Replacing SMS OTP login with Google Sign-In in `web/app` (direct OAuth 2.0 Web Client ID / Firebase Auth Google provider) and backend token validation in `backend/services/auth.py`.
+- **Admin Ingestion Execution & Automation**: Connecting Admin Pengaturan button (`POST /api/v1/admin/ingestion/run`) to execute the crawler in the background with real-time status reporting (`idle`/`running`/`completed`), and deploying the scheduled weekly Cloud Run Ingestion Job (`tanya-iman-ingestion`) with Cloud Scheduler.
+
+| ID | Title | Status |
+|----|-------|--------|
+| **BL-AUTH-005** | Seeker Google Sign-In integration replacing SMS login | active |
+| **BL-OPS-002** | Background crawler execution for Admin Pengaturan & scheduled Cloud Run Ingestion Job | active |
