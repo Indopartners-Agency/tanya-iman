@@ -33,7 +33,7 @@ Ad-hoc tasks and tactical work. Phased roadmap stays in [Project Implementation 
 
 | Wave | ID | Status | Title |
 |------|-----|--------|-------|
-| **10** | [BL-AUTH-005](#bl-auth-005--seeker-google-sign-in-integration-replacing-sms-login) | active | Seeker Google Sign-In integration replacing SMS login |
+| **10** | [BL-AUTH-005](#bl-auth-005--seeker-google-sign-in-integration-replacing-sms-login) | ~~completed~~ | Seeker Google Sign-In integration replacing SMS login |
 | **10** | [BL-OPS-002](#bl-ops-002--background-crawler-execution-for-admin-pengaturan--scheduled-cloud-run-ingestion-job) | active | Background crawler execution for Admin Pengaturan & scheduled Cloud Run Ingestion Job |
 
 ### Archive — Wave 9 (shipped 2026-11-04 in `354628c`)
@@ -90,10 +90,11 @@ Seeker identity, guest access, SMS & WhatsApp OTP, account conversion.
 #### Active
 
 ##### BL-AUTH-005 — Seeker Google Sign-In integration replacing SMS login
-- **Status:** active
+- **Status:** completed
 - **Created:** 2026-11-04
-- **Updated:** 2026-11-12
-- **Notes:** **Wave 10.** PRD F-2, F-4 & F-25. Replaces phone/SMS login with Google Sign-In on the seeker landing page (`web/app/pages/index.vue`) and auth store (`web/app/stores/auth.ts`). Integrates Google Identity Services / Firebase Auth Google provider for cross-device session resumption, and validates Google/Firebase ID tokens in `backend/services/auth.py` (`_verify_firebase_token` or Google OAuth token verifier).
+- **Completed:** 2026-11-13
+- **Updated:** 2026-11-13
+- **Notes:** **Wave 10.** PRD F-2, F-4 & F-25. Replaced phone/SMS login with Google Sign-In on the seeker landing page (`web/app/pages/index.vue`), auth store (`web/app/stores/auth.ts`), and created `useGoogleAuth` composable (`web/app/composables/useGoogleAuth.ts`). Configured Google Identity Services (GIS) client in `web/app/nuxt.config.ts`. Backend `verify_token` in `backend/services/auth.py` validates cryptographic signatures of Google OAuth ID tokens (`google.oauth2.id_token`) and Firebase ID tokens (`firebase_admin.auth`), stamping `AuthMethod.google`. Includes test coverage across backend (`test_auth.py`) and frontend (`google-auth.spec.ts`).
 
 #### On Hold
 

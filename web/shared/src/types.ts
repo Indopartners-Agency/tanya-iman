@@ -7,7 +7,7 @@
 
 export type Platform = 'web' | 'widget' | 'android'
 
-export type AuthMethod = 'sms' | 'whatsapp' | 'guest'
+export type AuthMethod = 'sms' | 'whatsapp' | 'guest' | 'google'
 
 export type AnswerSource =
   | 'curated'

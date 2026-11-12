@@ -245,5 +245,5 @@ Tactical **order of work** for open and scheduled items in [backlog.md](backlog.
 
 | ID | Title | Status |
 |----|-------|--------|
-| **BL-AUTH-005** | Seeker Google Sign-In integration replacing SMS login | active |
+| ~~**BL-AUTH-005**~~ | ~~Seeker Google Sign-In integration replacing SMS login~~ | completed |
 | **BL-OPS-002** | Background crawler execution for Admin Pengaturan & scheduled Cloud Run Ingestion Job | active |

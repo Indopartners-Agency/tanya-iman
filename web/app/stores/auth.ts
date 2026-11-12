@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 import type { AuthMethod } from '@tanya-iman/shared'
 
 /**
@@ -18,9 +19,12 @@ export const useAuthStore = defineStore('auth', () => {
     typeof localStorage !== 'undefined'
       ? (localStorage.getItem('ti_dev_method') as AuthMethod | null)
       : null
+  const storedGoogleToken =
+    typeof localStorage !== 'undefined' ? localStorage.getItem('ti_google_token') : null
 
   const uid = ref<string | null>(storedUid)
   const method = ref<AuthMethod | null>(storedUid ? (storedMethod ?? 'guest') : null)
+  const googleToken = ref<string | null>(storedGoogleToken)
   const ready = ref(Boolean(storedUid))
 
   const isAuthenticated = computed(() => uid.value !== null)
@@ -47,6 +51,33 @@ export const useAuthStore = defineStore('auth', () => {
     ready.value = true
   }
 
+  async function signInWithGoogle(
+    idToken?: string,
+    profile?: { uid?: string; email?: string; name?: string },
+  ) {
+    const rawUid = profile?.uid || (profile?.email ? `google_${profile.email}` : null)
+    const rand =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().slice(0, 12)
+        : Math.random().toString(36).slice(2, 14)
+    const id = rawUid ?? (storedUid || `google_user_${rand}`)
+
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('ti_dev_uid', id)
+      localStorage.setItem('ti_dev_method', 'google')
+      if (idToken) {
+        localStorage.setItem('ti_google_token', idToken)
+      }
+    }
+
+    uid.value = id
+    method.value = 'google'
+    if (idToken) {
+      googleToken.value = idToken
+    }
+    ready.value = true
+  }
+
   async function signInWithPhone(phone: string, channel: 'sms' | 'whatsapp' = 'whatsapp') {
     // F-4 & F-25: upgrading from guest preserves the existing uid so active
     // session and conversation history carry over seamlessly.
@@ -67,6 +98,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function getIdToken(): Promise<string | null> {
     if (!uid.value || !method.value) return null
+    if (googleToken.value) return googleToken.value
     // Matches the `dev:<uid>:<method>` form accepted by the backend only when
     // ENV=development. See backend/services/auth.py.
     return `dev:${uid.value}:${method.value}`
@@ -76,18 +108,22 @@ export const useAuthStore = defineStore('auth', () => {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem('ti_dev_uid')
       localStorage.removeItem('ti_dev_method')
+      localStorage.removeItem('ti_google_token')
     }
     uid.value = null
     method.value = null
+    googleToken.value = null
   }
 
   return {
     uid,
     method,
+    googleToken,
     ready,
     isAuthenticated,
     isGuest,
     signInAsGuest,
+    signInWithGoogle,
     signInWithPhone,
     getIdToken,
     signOut,
