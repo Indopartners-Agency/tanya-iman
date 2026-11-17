@@ -3,12 +3,15 @@
  *
  * Implements Google Identity Services (GIS) Web Sign-In for Seeker Auth.
  * Supports:
- * 1. Google OAuth 2.0 Token Client popup (`google.accounts.oauth2.initTokenClient`)
- *    triggered directly on "Masuk dengan Google" button click.
- * 2. Google Identity Services ID Token (JWT) via ambient One Tap prompt on page load.
- * 3. Development / Demo mode fallback when running locally or offline.
+ * 1. Native Google Play Services / Credential Manager on Android/iOS via
+ *    `@capgo/capacitor-social-login` when running inside Capacitor.
+ * 2. Google OAuth 2.0 Token Client popup (`google.accounts.oauth2.initTokenClient`)
+ *    triggered directly on "Masuk dengan Google" button click on Web.
+ * 3. Google Identity Services ID Token (JWT) via ambient One Tap prompt on page load on Web.
+ * 4. Development / Demo mode fallback when running locally or offline.
  */
 import { ref } from 'vue'
+import { Capacitor } from '@capacitor/core'
 
 export function useGoogleAuth() {
   const auth = useAuthStore()
@@ -62,6 +65,7 @@ export function useGoogleAuth() {
   }
 
   function initOneTap() {
+    if (Capacitor.isNativePlatform()) return
     const clientId = String(config.public?.googleClientId || '').trim()
     const g = typeof window !== 'undefined' ? (window as any).google : null
     if (!clientId || !g?.accounts?.id) return
@@ -90,7 +94,64 @@ export function useGoogleAuth() {
     const clientId = String(config.public?.googleClientId || '').trim()
     const g = typeof window !== 'undefined' ? (window as any).google : null
 
-    // 1. Preferred user-initiated flow: Google OAuth2 Token Client popup
+    // 1. Native mobile flow: Credential Manager / Play Services via Capacitor plugin
+    if (Capacitor.isNativePlatform() && clientId) {
+      try {
+        const { SocialLogin } = await import('@capgo/capacitor-social-login')
+        await SocialLogin.initialize({
+          google: {
+            webClientId: clientId,
+            mode: 'online',
+          },
+        })
+
+        const res = await SocialLogin.login({
+          provider: 'google',
+          options: {
+            scopes: ['email', 'profile'],
+            style: 'bottom',
+            filterByAuthorizedAccounts: false,
+          },
+        })
+
+        const result: any = res?.result
+        const idToken = result?.idToken || result?.accessToken?.token
+        const profile = result?.profile
+        const email = profile?.email || ''
+        const name = profile?.name || ''
+        const sub = profile?.id || ''
+
+        if (!idToken) {
+          throw new Error('No token returned from native Google login')
+        }
+
+        await auth.signInWithGoogle(idToken, {
+          uid: sub ? `google_${sub}` : undefined,
+          email,
+          name,
+        })
+        await router.push('/chat')
+        return
+      } catch (err: any) {
+        console.warn('Native Google Auth error:', err)
+        // If user cancelled or dismissed the sheet, do not trigger dev fallback
+        const msg = String(err?.message || err?.errorMessage || err || '')
+        if (
+          msg.includes('cancel') ||
+          msg.includes('Cancel') ||
+          err?.code === '16' ||
+          err?.code === '12501'
+        ) {
+          return
+        }
+        error.value = msg || 'Gagal masuk dengan Google.'
+        return
+      } finally {
+        busy.value = false
+      }
+    }
+
+    // 2. Preferred Web user-initiated flow: Google OAuth2 Token Client popup
     if (clientId && g?.accounts?.oauth2?.initTokenClient) {
       try {
         const tokenResponse = await new Promise<any>((resolve, reject) => {
