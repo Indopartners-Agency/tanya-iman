@@ -55,6 +55,8 @@ class RAGEngine(AnswerEngine):
         # Step 1: Relevance Classifier & Topic Resolver (AI Spec 4 & 5)
         class_res = await self.classifier.classify(request.question_text, request.context)
 
+        rel_val = getattr(class_res.relevance, "value", str(class_res.relevance))
+
         # Handle emotional_only inquiry (F-44, AI Spec 10.9)
         if class_res.relevance is Relevance.emotional_only:
             # Load optional contact details from system config
@@ -75,6 +77,7 @@ class RAGEngine(AnswerEngine):
                     contact_number=contact_number,
                 ),
                 topic_slug=class_res.topic_slug,
+                relevance=rel_val,
                 prompt_version=settings.prompt_version,
             )
 
@@ -84,6 +87,7 @@ class RAGEngine(AnswerEngine):
                 answer_source=AnswerSource.refusal,
                 answer_text=response("refusal"),
                 topic_slug=class_res.topic_slug,
+                relevance=rel_val,
                 prompt_version=settings.prompt_version,
             )
 
@@ -95,17 +99,28 @@ class RAGEngine(AnswerEngine):
                 answer_text=curated_res.answer_text,
                 citations=curated_res.citations,
                 topic_slug=curated_res.topic_slug,
+                relevance=rel_val,
                 prompt_version=settings.prompt_version,
             )
 
         # Step 3: Vector Retrieval & Grounding Evaluation (F-15, F-29, AI Spec 6)
-        retrieval = await self.retriever.retrieve(request.question_text, context=request.context)
+        try:
+            retrieval = await self.retriever.retrieve(
+                request.question_text,
+                context=request.context,
+                topic_slug=class_res.topic_slug,
+            )
+        except TypeError:
+            retrieval = await self.retriever.retrieve(
+                request.question_text, context=request.context
+            )
 
         if not retrieval.has_grounding:
             return EngineResult(
                 answer_source=AnswerSource.no_grounding,
                 answer_text=response("no_grounding"),
                 topic_slug=class_res.topic_slug,
+                relevance=rel_val,
                 prompt_version=settings.prompt_version,
             )
 
@@ -113,7 +128,17 @@ class RAGEngine(AnswerEngine):
         passages = retrieval.chunks[:4]
 
         # Step 4: Answer Composer (F-11 through F-14, AI Spec 7)
-        comp_res = await self.composer.compose(request.question_text, passages, request.context)
+        try:
+            comp_res = await self.composer.compose(
+                request.question_text,
+                passages,
+                request.context,
+                topic_slug=class_res.topic_slug,
+            )
+        except TypeError:
+            comp_res = await self.composer.compose(
+                request.question_text, passages, request.context
+            )
 
         # Assemble citations from used_passages indices (up to 2 citations per F-14)
         citations = self._assemble_citations(passages, comp_res.used_passages)
@@ -133,7 +158,11 @@ class RAGEngine(AnswerEngine):
             )
             # Execute exactly one repair attempt (AI Spec 8.6)
             repaired_comp = await self.composer.repair(
-                comp_res.answer, val_res.failures, passages, request.question_text
+                comp_res.answer,
+                val_res.failures,
+                passages,
+                request.question_text,
+                previous_used_passages=comp_res.used_passages,
             )
             repaired_citations = self._assemble_citations(passages, repaired_comp.used_passages)
             repaired_val = self.validator.validate(
@@ -148,12 +177,16 @@ class RAGEngine(AnswerEngine):
                     "Repaired answer failed validation again with %s; serving fallback template",
                     repaired_val.codes,
                 )
+                combined_codes = list(dict.fromkeys([*val_res.codes, *repaired_val.codes]))
                 return EngineResult(
-                    answer_source=AnswerSource.generated,
+                    answer_source=AnswerSource.error,
                     answer_text=response("fallback"),
                     topic_slug=class_res.topic_slug,
+                    relevance=rel_val,
                     retrieved_chunk_ids=[p.id for p in passages],
-                    validator_failures=repaired_val.codes,
+                    validator_failures=combined_codes,
+                    initial_validator_failures=val_res.codes,
+                    repair_attempted=True,
                     model=repaired_comp.model,
                     prompt_version=settings.prompt_version,
                 )
@@ -164,8 +197,11 @@ class RAGEngine(AnswerEngine):
                 answer_text=repaired_comp.answer,
                 citations=repaired_citations,
                 topic_slug=class_res.topic_slug,
+                relevance=rel_val,
                 retrieved_chunk_ids=[p.id for p in passages],
                 validator_failures=val_res.codes,  # Record original failures that required repair
+                initial_validator_failures=val_res.codes,
+                repair_attempted=True,
                 model=repaired_comp.model,
                 prompt_version=settings.prompt_version,
             )
@@ -176,8 +212,11 @@ class RAGEngine(AnswerEngine):
             answer_text=comp_res.answer,
             citations=citations,
             topic_slug=class_res.topic_slug,
+            relevance=rel_val,
             retrieved_chunk_ids=[p.id for p in passages],
             validator_failures=[],
+            initial_validator_failures=[],
+            repair_attempted=False,
             model=comp_res.model,
             prompt_version=settings.prompt_version,
         )

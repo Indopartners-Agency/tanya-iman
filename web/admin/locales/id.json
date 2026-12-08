@@ -100,7 +100,7 @@
     "rule_terminology": "Sebutan",
     "rule_scripture": "Ayat",
     "rule_citations": "Tautan",
-    "words": "{count} / 25–250 kata",
+    "words": "{count} / 25–350 kata",
     "terminology_ok": "Sebutan sudah sesuai.",
     "terminology_bad": "Ganti ‘{word}’ — gunakan ‘Allah’ atau ‘Isa Al-Masih’.",
     "citations_count": "{count} dari 1–2 tautan dipilih",
@@ -120,7 +120,15 @@
     "col_last": "Terakhir ditanya",
     "col_curated": "Jawaban kurasi",
     "make_curated": "Jadikan jawaban kurasi",
-    "members": "Pertanyaan asli"
+    "members": "Pertanyaan asli",
+    "rename": "Ubah nama",
+    "rename_title": "Ubah Nama Kanonikal",
+    "rename_desc": "Ubah formulasi tema umum untuk kluster pertanyaan ini:",
+    "merge": "Gabung kluster",
+    "merge_title": "Gabungkan Kluster",
+    "merge_desc": "Pilih kluster sumber yang akan digabungkan ke dalam kluster target ini:",
+    "delete": "Hapus kluster",
+    "filter_all": "Semua Topik"
   },
 
   "gaps": {

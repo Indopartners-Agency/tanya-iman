@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     otp_api_key: str = ""
     otp_service_sid: str = ""
     firebase_service_account: str = ""
+    google_client_id: str = ""
     auth_allow_insecure_dev_tokens: bool = True
 
     admin_jwt_secret: str = "change-me-in-every-environment"

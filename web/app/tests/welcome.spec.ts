@@ -4,13 +4,14 @@ import { usePlatform } from '../composables/usePlatform'
 
 describe('Welcome Screen (F-1 & F-4 Requirements)', () => {
   it('defines the three required authentication paths in Indonesian copy', () => {
-    // F-1: SMS, WhatsApp, and Guest are all first-class sign-in options.
+    // Google Sign-In replaces SMS as first-class auth path along with WhatsApp & Guest
+    expect(idLocale.ui.login_google).toBe('Masuk dengan Google')
     expect(idLocale.ui.login_sms).toBe('Masuk dengan SMS')
     expect(idLocale.ui.login_whatsapp).toBe('Masuk dengan WhatsApp')
     expect(idLocale.ui.login_guest).toBe('Lanjut sebagai Tamu')
 
     // Must be non-empty and mutually distinct
-    const options = [idLocale.ui.login_sms, idLocale.ui.login_whatsapp, idLocale.ui.login_guest]
+    const options = [idLocale.ui.login_google, idLocale.ui.login_whatsapp, idLocale.ui.login_guest]
     expect(new Set(options).size).toBe(3)
   })
 

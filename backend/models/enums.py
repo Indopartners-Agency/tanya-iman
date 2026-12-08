@@ -7,6 +7,7 @@ class AuthMethod(StrEnum):
     sms = "sms"
     whatsapp = "whatsapp"
     guest = "guest"
+    google = "google"
 
 
 class Platform(StrEnum):

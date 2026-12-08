@@ -42,6 +42,7 @@ LLM_FALLBACK_PROVIDER="${LLM_FALLBACK_PROVIDER:-gemini}"
 LLM_FALLBACK_MODEL="${LLM_FALLBACK_MODEL:-gemini-2.0-flash}"
 EMBEDDING_MODEL="${EMBEDDING_MODEL:-text-multilingual-embedding-002}"
 OTP_PROVIDER="${OTP_PROVIDER:-fake}"
+GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-1044050797112-rcb0in38u14enk2q4p47ij6t1370vum8.apps.googleusercontent.com}"
 
 usage() {
   cat <<'EOF'
@@ -422,7 +423,8 @@ LLM_MODEL=${LLM_MODEL}|\
 LLM_FALLBACK_PROVIDER=${LLM_FALLBACK_PROVIDER}|\
 LLM_FALLBACK_MODEL=${LLM_FALLBACK_MODEL}|\
 EMBEDDING_MODEL=${EMBEDDING_MODEL}|\
-OTP_PROVIDER=${OTP_PROVIDER}" \
+OTP_PROVIDER=${OTP_PROVIDER}|\
+GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}" \
     --set-secrets "$set_secrets_arg"
 
   BACKEND_URL="$(resolve_backend_url)"
@@ -523,6 +525,7 @@ EOF
   npm --prefix "$ROOT_DIR" install
   NUXT_PUBLIC_API_BASE="$backend_url" \
     NUXT_PUBLIC_DEMO_MODE="${NUXT_PUBLIC_DEMO_MODE:-0}" \
+    NUXT_PUBLIC_GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID}" \
     npm --prefix "$ROOT_DIR" run build:app
 
   echo "==> Deploying seeker app to Firebase Hosting..."

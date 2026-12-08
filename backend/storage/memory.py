@@ -180,6 +180,9 @@ class MemoryStorage:
             ]
         return len(rows)
 
+    async def delete_question(self, question_id: str) -> None:
+        self._questions.pop(question_id, None)
+
     # --- likes ---------------------------------------------------------------
 
     async def set_like(self, uid: str, question_id: str, liked: bool) -> int:
@@ -247,6 +250,12 @@ class MemoryStorage:
 
     async def save_admin_user(self, admin: AdminUser) -> None:
         self._admin_users[admin.id] = admin
+
+    async def list_admin_users(self) -> list[AdminUser]:
+        return sorted(self._admin_users.values(), key=lambda u: u.email.lower())
+
+    async def delete_admin_user(self, admin_id: str) -> None:
+        self._admin_users.pop(admin_id, None)
 
     async def count_super_admins(self) -> int:
         return sum(1 for u in self._admin_users.values() if u.role == AdminRole.super_admin)
