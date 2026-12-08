@@ -4,17 +4,18 @@ Ad-hoc tasks and tactical work. Phased roadmap stays in [Project Implementation 
 
 **Resolution order:** [waves.md](waves.md) (waves by cross-cutting impact). **Design / implementation plans:** [plans/](plans/).
 
-**Last updated:** 2026-11-12 — Waves 1, 2, 3, 5, 6, 7, 8 & 9 shipped; Wave 10 active; SMS & WhatsApp OTP (Wave 4) deferred / superseded by Google Sign-In.
+**Last updated:** 2026-12-08 — Waves 1, 2, 3, 5, 6, 7, 8 & 9 shipped; Wave 10 active; Wave 11 planned (Admin Terminology Management — `BL-ADMIN-012`); SMS & WhatsApp OTP (Wave 4) deferred / superseded by Google Sign-In.
 
 ---
 
-## Status & What's Next *(2026-11-12)*
+## Status & What's Next *(2026-12-08)*
 
-**Active:** **1** active wave (Wave 10) · **1** on hold wave (Wave 4) · **8 waves shipped**.
+**Active:** **1** active wave (Wave 10) · **1** planned wave (Wave 11) · **1** on hold wave (Wave 4) · **8 waves shipped**.
 
 | Priority | Wave / Item | Status | What |
 |----------|-------------|--------|------|
 | **Active** | **Wave 10** | active | Seeker Google Sign-In & Ingestion Pipeline Automation: Replace SMS login with Google Sign-In, Admin live crawler background trigger, and scheduled Cloud Run Ingestion Job — **BL-AUTH-005**, **BL-OPS-002** |
+| **Planned** | **Wave 11** | open | Admin Terminology Management: Editable terminology rules (`Avoid → Use` + LLM notes) in Admin Portal (`/terminologi`) with live 3-layer enforcement on AI answers & `Uji Teks` preview — **BL-ADMIN-012** |
 | **Shipped** | **Wave 9** | completed | Client Feedback & RAG Engine Refinement: Multi-turn topic isolation, non-article URL filter, 350-word cap, strict answer terminology normalization — **BL-ENG-006**, **BL-CORP-005**, **BL-ENG-007**, **BL-ENG-008** |
 | **Shipped** | **Wave 8** | completed | PRD & UX Audit Remediation: Admin route guard, live corpus citations & V1–V4 editor validation, gap/topic/cluster refinements, unified review queue & question diagnostics, question filters & CSV export, interactive settings & ingestion controls, seeker chat persistence & answer states, RAG validator fallback — **BL-SEC-003**, **BL-ENG-005**, **BL-ADMIN-007** – **BL-ADMIN-011**, **BL-UI-001** |
 | **Shipped** | **Wave 1** | completed | Foundation & Nuxt Shell: Pydantic schemas, storage layer parity, topics/config seeder, automated test suites (Phase 1) |
@@ -28,6 +29,12 @@ Ad-hoc tasks and tactical work. Phased roadmap stays in [Project Implementation 
 ---
 
 ## Current Wave Backlog
+
+### Planned — Wave 11 (Admin Terminology Management)
+
+| Wave | ID | Status | Title |
+|------|-----|--------|-------|
+| **11** | [BL-ADMIN-012](#bl-admin-012--admin-terminology-management--dynamic-ai-answer-normalization) | open | Admin Terminology Management (`/terminologi`) & dynamic 3-layer AI answer normalization |
 
 ### Active — Wave 10 (Seeker Google Sign-In & Ingestion Pipeline Automation)
 
@@ -271,7 +278,16 @@ Crawler, chunker, embeddings, vector retriever.
 
 ### Editorial Surface & Moderation
 
-Admin portal UI, question moderation, topic analytics, curated answers, clustering, content gaps, audit logs.
+Admin portal UI, question moderation, topic analytics, curated answers, clustering, content gaps, terminology management, audit logs.
+
+#### Open
+
+##### BL-ADMIN-012 — Admin Terminology Management & dynamic AI answer normalization
+- **Status:** open
+- **Created:** 2026-12-08
+- **Updated:** 2026-12-08
+- **Spec:** [admin-terminology-specification.md](../admin-terminology-specification.md)
+- **Notes:** **Wave 11.** Dedicated **`Terminologi`** (`/terminologi`) sidebar page in Admin Portal where `editor` and `super_admin` can create, edit, toggle (`is_active`), and delete terminology replacement rules (`avoid_term` → `preferred_term` + optional LLM `note`), while `reviewer` has read-only access. One-time seed populates the 5 base rules (`Tuhan` → `Allah`, `Yesus` → `Isa Al-Masih`, `Jesus` → `Isa Al-Masih`, `sorga` → `surga`, `kasih karunia` → `rahmat`) into Firestore `terminology_rules` (all fully editable/deletable). Enforced on **AI-generated answers only** via 3 layers: (1) dynamic prompt injection into `composer.txt` & `repair.txt`, (2) deterministic single-pass longest-first whole-word case-preserving auto-replace + compound cleanup (`Tuhan Yesus` → `Isa Al-Masih`, `Tuhan Allah` → `Allah`), and (3) dynamic V2 validator safety net (keeping existing required-term check for `Allah`/`Isa Al-Masih`). Includes audited CRUD endpoints (`/admin/terminology`), cache invalidation for instant live effect, and a live **`Uji Teks`** preview panel (`POST /admin/terminology/preview`). Admin Curated Answer Editor and Corpus Ingestion flagging remain unchanged.
 
 #### Archive
 
