@@ -63,7 +63,7 @@ Sections, each with an anchor id:
 - `web/admin/content/tutorial.ts` — typed, structured content (sections, steps, callouts, roles, screenshot path + alt). Text lives here, not in the template.
 - `web/admin/pages/panduan.vue` — renders the content: `PageHeader`, sticky TOC (desktop `lg:`), sections with `scroll-margin-top`, existing `StatusChip` for role chips, existing semantic colour tokens only (Admin UX §4.2).
 - `web/admin/public/tutorial/*.png` — screenshots, compressed, each with alt text; images lazy-loaded.
-- A comment block at the top of `web/admin/content/tutorial.ts` documenting how to regenerate screenshots: run `NUXT_PUBLIC_DEMO_MODE=1 npm run dev:admin`, sign in with a demo role, capture each route at 1280px width.
+- `web/admin/scripts/capture-tutorial-screenshots.mjs` regenerates the screenshots: it drives headless Chrome over the DevTools protocol (no new dependency), signs in through the demo session as Admin Utama, and captures each route at 1280×800. Usage is documented at the top of the script and of `content/tutorial.ts`.
 
 ## Screenshots
 

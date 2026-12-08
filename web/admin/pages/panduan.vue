@@ -143,12 +143,13 @@ const noteLabel: Record<GuideNote['tone'], string> = {
           <p class="mt-2 max-w-[72ch] text-[14px] text-primary">{{ section.purpose }}</p>
 
           <figure
-            v-if="section.image"
+            v-for="img in section.images"
+            :key="img.src"
             class="mt-4 overflow-hidden rounded-xl border border-subtle bg-raised shadow-sm"
           >
             <img
-              :src="section.image"
-              :alt="section.imageAlt"
+              :src="img.src"
+              :alt="img.alt"
               width="1280"
               height="800"
               loading="lazy"

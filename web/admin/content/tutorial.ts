@@ -12,12 +12,10 @@
  *   - 30 questions per hour, threshold 0.72 → backend/config/settings.py
  *   - the five approved sites → backend/config/approved_sites.yml
  *
- * Regenerating the screenshots in public/tutorial/:
- *   1. NUXT_PUBLIC_DEMO_MODE=1 npm run dev:admin   (http://localhost:3001)
- *   2. Sign in as "Admin Utama" on the demo login screen (demo fixtures only,
- *      never real seeker data).
- *   3. Capture each route at 1280px wide and save it under the file name used
- *      in `image` below.
+ * Regenerating the screenshots in public/tutorial/ (demo fixtures only, never
+ * real seeker data):
+ *   1. NUXT_PUBLIC_DEMO_MODE=1 npm run dev:admin
+ *   2. node --experimental-websocket web/admin/scripts/capture-tutorial-screenshots.mjs
  */
 
 export type GuideRole = 'all' | 'edit' | 'administer'
@@ -27,12 +25,16 @@ export interface GuideNote {
   text: string
 }
 
+export interface GuideImage {
+  src: string
+  alt: string
+}
+
 export interface GuideSection {
   id: string
   title: string
   roles: GuideRole
-  image?: string
-  imageAlt?: string
+  images: GuideImage[]
   purpose: string
   steps: string[]
   notes: GuideNote[]
@@ -155,8 +157,12 @@ export const menuSections: GuideSection[] = [
     id: 'beranda',
     title: 'Beranda',
     roles: 'all',
-    image: '/tutorial/beranda.png',
-    imageAlt: 'Halaman Beranda dengan kartu jumlah pertanyaan, kekosongan materi, perlu ditinjau, kesehatan jawaban, dan daftar topik teratas.',
+    images: [
+      {
+        src: '/tutorial/beranda.png',
+        alt: 'Halaman Beranda dengan kartu jumlah pertanyaan, kekosongan materi, perlu ditinjau, kesehatan jawaban, dan daftar topik teratas.',
+      },
+    ],
     purpose: 'Ringkasan tujuh hari terakhir dalam sekali lihat. Setiap kartu bisa diklik untuk membuka halaman di baliknya.',
     steps: [
       'Jumlah pertanyaan: berapa banyak pertanyaan minggu ini dibanding minggu lalu.',
@@ -176,8 +182,16 @@ export const menuSections: GuideSection[] = [
     id: 'pertanyaan',
     title: 'Pertanyaan dan Detail Pertanyaan',
     roles: 'all',
-    image: '/tutorial/pertanyaan.png',
-    imageAlt: 'Halaman Pertanyaan berisi tabel waktu, pertanyaan, topik, hasil, suka, kanal, dan penanda, dengan kotak pencarian dan filter di atasnya.',
+    images: [
+      {
+        src: '/tutorial/pertanyaan.png',
+        alt: 'Halaman Pertanyaan berisi tabel waktu, pertanyaan, topik, hasil, suka, kanal, dan penanda, dengan kotak pencarian dan filter di atasnya.',
+      },
+      {
+        src: '/tutorial/pertanyaan-detail.png',
+        alt: 'Detail Pertanyaan: percakapan di kiri, lalu Klasifikasi, Sumber yang diambil (Dikutip atau Diambil), dan Validasi di kanan.',
+      },
+    ],
     purpose: 'Semua pertanyaan yang masuk, bisa dicari dan disaring. Dari sini Anda membuka satu pertanyaan untuk melihat jawaban dan alasan di baliknya.',
     steps: [
       'Ketik di kotak pencarian untuk mencari teks pertanyaan.',
@@ -198,8 +212,12 @@ export const menuSections: GuideSection[] = [
     id: 'topik',
     title: 'Topik',
     roles: 'all',
-    image: '/tutorial/topik.png',
-    imageAlt: 'Halaman Topik berisi tabel topik dengan jumlah pertanyaan, suka, status jawaban kurasi, tingkat penolakan, dan tautan Tulis jawaban.',
+    images: [
+      {
+        src: '/tutorial/topik.png',
+        alt: 'Halaman Topik berisi tabel topik dengan jumlah pertanyaan, suka, status jawaban kurasi, tingkat penolakan, dan tautan Tulis jawaban.',
+      },
+    ],
     purpose: 'Daftar topik beserta jumlah pertanyaannya, diurutkan dari yang paling banyak ditanyakan. Dibaca dari atas, tabel ini adalah daftar prioritas editorial.',
     steps: [
       'Lihat kolom Jawaban kurasi: Belum ada, Draf, atau Terbit.',
@@ -218,8 +236,12 @@ export const menuSections: GuideSection[] = [
     id: 'editor',
     title: 'Editor Jawaban',
     roles: 'edit',
-    image: '/tutorial/editor.png',
-    imageAlt: 'Editor Jawaban dengan kotak teks jawaban di kiri, pemilih tautan di bawahnya, dan panel aturan Panjang, Sebutan, Ayat, dan Tautan di kanan.',
+    images: [
+      {
+        src: '/tutorial/editor.png',
+        alt: 'Editor Jawaban dengan kotak teks jawaban di kiri, pemilih tautan di bawahnya, dan panel aturan Panjang, Sebutan, Ayat, dan Tautan di kanan.',
+      },
+    ],
     purpose: 'Tempat menulis jawaban resmi (jawaban kurasi) untuk satu topik. Panel aturan di samping memeriksa tulisan Anda saat mengetik, jadi Anda tahu masalahnya sebelum menerbitkan.',
     steps: [
       'Tulis jawaban di kotak Jawaban. Panel Aturan diperbarui setiap kali Anda mengetik.',
@@ -244,8 +266,12 @@ export const menuSections: GuideSection[] = [
     id: 'serupa',
     title: 'Pertanyaan Serupa',
     roles: 'all',
-    image: '/tutorial/serupa.png',
-    imageAlt: 'Halaman Pertanyaan Serupa berisi daftar kluster dengan pertanyaan umum, jumlah, topik, dan terakhir ditanya.',
+    images: [
+      {
+        src: '/tutorial/serupa.png',
+        alt: 'Halaman Pertanyaan Serupa berisi daftar kluster dengan pertanyaan umum, jumlah, topik, dan terakhir ditanya.',
+      },
+    ],
     purpose: 'Pertanyaan yang mirip dikelompokkan otomatis menjadi kluster. Diurutkan dari kluster terbesar, daftar ini adalah antrean konten: tema apa yang paling sering ditanyakan.',
     steps: [
       'Saring per topik dengan pilihan di atas daftar.',
@@ -265,8 +291,12 @@ export const menuSections: GuideSection[] = [
     id: 'kekosongan',
     title: 'Kekosongan Materi',
     roles: 'all',
-    image: '/tutorial/kekosongan.png',
-    imageAlt: 'Halaman Kekosongan Materi berisi tabel pertanyaan, berapa kali ditanyakan, terakhir ditanya, dan topik terdekat.',
+    images: [
+      {
+        src: '/tutorial/kekosongan.png',
+        alt: 'Halaman Kekosongan Materi berisi tabel pertanyaan, berapa kali ditanyakan, terakhir ditanya, dan topik terdekat.',
+      },
+    ],
     purpose: 'Pertanyaan yang tidak bisa dijawab karena materinya belum ada di lima situs, dikelompokkan dan diurutkan menurut seberapa sering ditanyakan. Halaman ini memberi tahu apa yang belum kita miliki.',
     steps: [
       'Baca dari atas: baris teratas adalah materi yang paling dibutuhkan.',
@@ -285,8 +315,12 @@ export const menuSections: GuideSection[] = [
     id: 'tinjauan',
     title: 'Antrean Tinjauan',
     roles: 'all',
-    image: '/tutorial/tinjauan.png',
-    imageAlt: 'Halaman Antrean Tinjauan dengan pemberitahuan data sensitif, pilihan jenis, dan daftar item yang bisa dibuka.',
+    images: [
+      {
+        src: '/tutorial/tinjauan.png',
+        alt: 'Halaman Antrean Tinjauan dengan pemberitahuan data sensitif, pilihan jenis, dan daftar item yang bisa dibuka.',
+      },
+    ],
     purpose: 'Satu daftar kerja untuk hal-hal yang perlu dilihat manusia. Jumlah item yang belum ditinjau tampil di sidebar.',
     steps: [
       'Saring berdasarkan jenis: Kegagalan validator, Peristiwa krisis, Penangguhan emosional, atau Klasifikasi ambigu.',
@@ -308,8 +342,12 @@ export const menuSections: GuideSection[] = [
     id: 'pengaturan',
     title: 'Pengaturan',
     roles: 'administer',
-    image: '/tutorial/pengaturan.png',
-    imageAlt: 'Halaman Pengaturan dengan bagian Sistem, Kontak dukungan emosional, Materi, Akun admin, dan Jejak audit.',
+    images: [
+      {
+        src: '/tutorial/pengaturan.png',
+        alt: 'Halaman Pengaturan dengan bagian Sistem, Kontak dukungan emosional, Materi, Akun admin, dan Jejak audit.',
+      },
+    ],
     purpose: 'Nilai-nilai yang mengatur perilaku sistem, akun admin, dan catatan semua tindakan penting. Hanya Admin Utama yang dapat membuka halaman ini.',
     steps: [
       'Sistem — Masa simpan: berapa bulan data pertanyaan boleh disimpan. Pertanyaan yang lebih tua dari batas ini dihapus saat pembersihan data dijalankan.',
