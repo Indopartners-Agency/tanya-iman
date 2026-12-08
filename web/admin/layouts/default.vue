@@ -36,6 +36,7 @@ const nav = computed(() => [
   ...(session.canAdminister
     ? [{ to: '/pengaturan', label: t('nav.settings'), badge: 0 }]
     : []),
+  { to: '/panduan', label: t('nav.guide'), badge: 0 },
 ])
 
 function isActive(to: string): boolean {
