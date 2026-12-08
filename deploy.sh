@@ -365,19 +365,8 @@ deploy_backend() {
     env_name="production"
   fi
 
-  # Build CORS origins
-  local cors_origins
-  if [[ -n "$CORS_ORIGINS_OVERRIDE" ]]; then
-    cors_origins="$CORS_ORIGINS_OVERRIDE"
-  else
-    local _cors_parts=()
-    [[ -n "$APP_SITE_ID" ]]   && _cors_parts+=("https://${APP_SITE_ID}.web.app")
-    # The Android app is the same bundle served by Capacitor from
-    # https://localhost (androidScheme https), so its requests carry that origin.
-    [[ -n "$APP_SITE_ID" ]]   && _cors_parts+=("https://localhost")
-    [[ -n "$ADMIN_SITE_ID" ]] && _cors_parts+=("https://${ADMIN_SITE_ID}.web.app")
-    cors_origins="$(IFS=,; echo "${_cors_parts[*]}")"
-  fi
+  # Build CORS origins (default to * so embedded widgets and any host origin work)
+  local cors_origins="${CORS_ORIGINS_OVERRIDE:-*}"
 
   # Build remove env vars to ensure FIRESTORE_EMULATOR_HOST is completely absent
   local secret_env_vars=()
@@ -508,8 +497,25 @@ deploy_app() {
     "rewrites": [{ "source": "**", "destination": "/index.html" }],
     "headers": [
       {
+        "source": "**",
+        "headers": [
+          { "key": "Access-Control-Allow-Origin", "value": "*" },
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      },
+      {
+        "source": "/_nuxt/**",
+        "headers": [
+          { "key": "Access-Control-Allow-Origin", "value": "*" },
+          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        ]
+      },
+      {
         "source": "/embed.js",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }]
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" },
+          { "key": "Access-Control-Allow-Origin", "value": "*" }
+        ]
       }
     ]
   }

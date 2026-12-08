@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     admin_jwt_secret: str = "change-me-in-every-environment"
     phone_encryption_key: str = ""
 
-    cors_origins: str = "http://localhost:3000,http://localhost:3001"
+    cors_origins: str = "*"
     frame_ancestors: str = ""
 
     # Defaults mirror the seeded `system_config` documents (TDD section 3.9).

@@ -12,15 +12,34 @@ import type { AuthMethod } from '@tanya-iman/shared'
  *
  * Phase 3 (PIP Task 3.1) replaces the dev token below with the Firebase SDK.
  */
+function safeGetItem(key: string): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null
+  } catch {
+    return null
+  }
+}
+
+function safeSetItem(key: string, value: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value)
+  } catch {
+    // Sandboxed iframe without allow-same-origin blocks localStorage
+  }
+}
+
+function safeRemoveItem(key: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(key)
+  } catch {
+    // Sandboxed iframe without allow-same-origin blocks localStorage
+  }
+}
+
 export const useAuthStore = defineStore('auth', () => {
-  const storedUid =
-    typeof localStorage !== 'undefined' ? localStorage.getItem('ti_dev_uid') : null
-  const storedMethod =
-    typeof localStorage !== 'undefined'
-      ? (localStorage.getItem('ti_dev_method') as AuthMethod | null)
-      : null
-  const storedGoogleToken =
-    typeof localStorage !== 'undefined' ? localStorage.getItem('ti_google_token') : null
+  const storedUid = safeGetItem('ti_dev_uid')
+  const storedMethod = safeGetItem('ti_dev_method') as AuthMethod | null
+  const storedGoogleToken = safeGetItem('ti_google_token')
 
   const uid = ref<string | null>(storedUid)
   const method = ref<AuthMethod | null>(storedUid ? (storedMethod ?? 'guest') : null)
@@ -34,17 +53,14 @@ export const useAuthStore = defineStore('auth', () => {
     // Phase 2 stand-in for Firebase anonymous auth. The uid is persisted so a
     // reload keeps the same conversation, which is the behaviour the real
     // implementation must also have.
-    const stored =
-      typeof localStorage !== 'undefined' ? localStorage.getItem('ti_dev_uid') : null
+    const stored = safeGetItem('ti_dev_uid')
     const rand =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID().slice(0, 12)
         : Math.random().toString(36).slice(2, 14)
     const id = stored ?? `guest_${rand}`
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('ti_dev_uid', id)
-      localStorage.setItem('ti_dev_method', 'guest')
-    }
+    safeSetItem('ti_dev_uid', id)
+    safeSetItem('ti_dev_method', 'guest')
 
     uid.value = id
     method.value = 'guest'
@@ -62,12 +78,10 @@ export const useAuthStore = defineStore('auth', () => {
         : Math.random().toString(36).slice(2, 14)
     const id = rawUid ?? (storedUid || `google_user_${rand}`)
 
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('ti_dev_uid', id)
-      localStorage.setItem('ti_dev_method', 'google')
-      if (idToken) {
-        localStorage.setItem('ti_google_token', idToken)
-      }
+    safeSetItem('ti_dev_uid', id)
+    safeSetItem('ti_dev_method', 'google')
+    if (idToken) {
+      safeSetItem('ti_google_token', idToken)
     }
 
     uid.value = id
@@ -82,14 +96,10 @@ export const useAuthStore = defineStore('auth', () => {
     // F-4 & F-25: upgrading from guest preserves the existing uid so active
     // session and conversation history carry over seamlessly.
     const cleanPhone = phone.replace(/\D/g, '')
-    const existingUid =
-      uid.value ??
-      (typeof localStorage !== 'undefined' ? localStorage.getItem('ti_dev_uid') : null)
+    const existingUid = uid.value ?? safeGetItem('ti_dev_uid')
     const id = existingUid ?? `user_${cleanPhone || 'verified'}`
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('ti_dev_uid', id)
-      localStorage.setItem('ti_dev_method', channel)
-    }
+    safeSetItem('ti_dev_uid', id)
+    safeSetItem('ti_dev_method', channel)
 
     uid.value = id
     method.value = channel
@@ -105,11 +115,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function signOut() {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem('ti_dev_uid')
-      localStorage.removeItem('ti_dev_method')
-      localStorage.removeItem('ti_google_token')
-    }
+    safeRemoveItem('ti_dev_uid')
+    safeRemoveItem('ti_dev_method')
+    safeRemoveItem('ti_google_token')
     uid.value = null
     method.value = null
     googleToken.value = null
