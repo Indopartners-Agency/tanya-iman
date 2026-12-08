@@ -61,6 +61,11 @@
     "exit_title": "Keluar dari Tanya Iman?",
     "exit_body": "Percakapan yang sedang berlangsung akan ditutup.",
     "exit_stay": "Tetap di sini",
-    "exit_leave": "Keluar"
+    "exit_leave": "Keluar",
+    "history_title": "Riwayat Percakapan",
+    "history_new": "Percakapan baru",
+    "history_empty": "Belum ada riwayat percakapan.",
+    "history_delete": "Hapus percakapan",
+    "history_toggle": "Buka atau tutup riwayat percakapan"
   }
 }

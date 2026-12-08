@@ -33,10 +33,36 @@ class Session(BaseModel):
     uid: str
     platform: Platform = Platform.web
     embed_origin: str | None = None
+    title: str | None = None
     started_at: datetime
     last_message_at: datetime
     expires_at: datetime
     message_count: int = 0
+
+
+class SessionSummary(BaseModel):
+    session_id: str
+    title: str
+    started_at: datetime
+    last_message_at: datetime
+    message_count: int
+
+
+class SessionTurn(BaseModel):
+    question_id: str
+    question_text: str
+    answer_text: str
+    answer_source: AnswerSource
+    citations: list[Citation] = Field(default_factory=list)
+    likeable: bool
+    liked: bool = False
+    created_at: datetime
+
+
+class SessionHistoryResponse(BaseModel):
+    session_id: str
+    title: str
+    turns: list[SessionTurn] = Field(default_factory=list)
 
 
 class Citation(BaseModel):

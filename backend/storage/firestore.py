@@ -103,18 +103,49 @@ class FirestoreStorage:
         snap = await self._db.collection(SESSIONS).document(session_id).get()
         return Session(**snap.to_dict()) if snap.exists else None
 
-    async def record_turn(self, session_id: str, now: datetime, ttl_hours: int) -> None:
-        await (
-            self._db.collection(SESSIONS)
-            .document(session_id)
-            .update(
-                {
-                    "last_message_at": now,
-                    "expires_at": now + timedelta(hours=ttl_hours),
-                    "message_count": firestore.Increment(1),
-                }
-            )
+    async def record_turn(
+        self,
+        session_id: str,
+        now: datetime,
+        ttl_hours: int,
+        title: str | None = None,
+    ) -> None:
+        doc_ref = self._db.collection(SESSIONS).document(session_id)
+        updates: dict[str, Any] = {
+            "last_message_at": now,
+            "expires_at": now + timedelta(hours=ttl_hours),
+            "message_count": firestore.Increment(1),
+        }
+        if title:
+            snap = await doc_ref.get()
+            if snap.exists and not (snap.to_dict() or {}).get("title"):
+                updates["title"] = title
+        await doc_ref.update(updates)
+
+    async def list_user_sessions(self, uid: str, limit: int = 50) -> list[Session]:
+        query = self._db.collection(SESSIONS).where(filter=firestore.FieldFilter("uid", "==", uid))
+        rows = [
+            Session(**doc.to_dict())
+            async for doc in query.stream()
+            if (doc.to_dict() or {}).get("message_count", 0) > 0
+        ]
+        rows.sort(key=lambda s: s.last_message_at, reverse=True)
+        return rows[:limit]
+
+    async def list_session_questions(self, session_id: str) -> list[Question]:
+        query = self._db.collection(QUESTIONS).where(
+            filter=firestore.FieldFilter("session_id", "==", session_id)
         )
+        rows: list[Question] = []
+        async for doc in query.stream():
+            data = doc.to_dict()
+            data["citations"] = [Citation(**c) for c in data.get("citations", [])]
+            rows.append(Question(**data))
+        rows.sort(key=lambda q: q.created_at)
+        return rows
+
+    async def delete_session(self, session_id: str) -> None:
+        await self._db.collection(SESSIONS).document(session_id).delete()
 
     # --- questions -----------------------------------------------------------
 

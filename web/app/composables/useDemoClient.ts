@@ -58,6 +58,16 @@ export function createDemoClient(): ApiClient {
       return { session_id: `demo_session_${Date.now()}` }
     },
 
+    listSessions: async () => [],
+
+    getSessionHistory: async (sessionId: string) => ({
+      session_id: sessionId,
+      title: 'Percakapan',
+      turns: [],
+    }),
+
+    deleteSession: async (_sessionId: string) => {},
+
     ask: async (payload: AskRequest): Promise<AskResponse> => {
       await delay(LATENCY_MS)
 

@@ -167,7 +167,7 @@ async def _persist_and_respond(
     )
 
     await storage.save_question(question)
-    await record_turn(storage, session_id)
+    await record_turn(storage, session_id, question_text=question_text)
     await record_activity(storage, uid)
 
     if (

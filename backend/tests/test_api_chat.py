@@ -144,3 +144,66 @@ async def test_crisis_answer_cannot_be_liked(client, auth_headers, session_id):
 
     response = await client.post(f"/questions/{question_id}/like", headers=auth_headers)
     assert response.status_code == 409
+
+
+async def test_session_history_list_get_and_delete(client, auth_headers, session_id):
+    # Empty sessions (0 turns) are excluded from the sidebar list
+    initial_list = await client.get("/sessions", headers=auth_headers)
+    assert initial_list.status_code == 200
+    assert initial_list.json() == []
+
+    # Ask first question -> auto-titles the session
+    ask1 = await client.post(
+        "/ask",
+        json={"session_id": session_id, "text": "Siapakah Isa Al-Masih menurut Kitab Suci?"},
+        headers=auth_headers,
+    )
+    assert ask1.status_code == 200
+    q1_id = ask1.json()["question_id"]
+
+    # Like the first answer
+    await client.post(f"/questions/{q1_id}/like", headers=auth_headers)
+
+    # Ask a follow-up in the same session
+    ask2 = await client.post(
+        "/ask",
+        json={"session_id": session_id, "text": "Apa arti kasih Allah?"},
+        headers=auth_headers,
+    )
+    assert ask2.status_code == 200
+
+    # List sessions returns the auto-titled session
+    listed = await client.get("/sessions", headers=auth_headers)
+    assert listed.status_code == 200
+    sessions = listed.json()
+    assert len(sessions) == 1
+    assert sessions[0]["session_id"] == session_id
+    assert sessions[0]["title"] == "Siapakah Isa Al-Masih menurut Kitab Suci?"
+    assert sessions[0]["message_count"] == 2
+
+    # Get session history returns both turns with liked status
+    history = await client.get(f"/sessions/{session_id}", headers=auth_headers)
+    assert history.status_code == 200
+    hist_body = history.json()
+    assert hist_body["session_id"] == session_id
+    assert len(hist_body["turns"]) == 2
+    assert hist_body["turns"][0]["question_id"] == q1_id
+    assert hist_body["turns"][0]["liked"] is True
+    assert hist_body["turns"][1]["question_text"] == "Apa arti kasih Allah?"
+    assert hist_body["turns"][1]["liked"] is False
+
+    # Another user cannot read or delete this session (IDOR protection)
+    other_headers = {"Authorization": "Bearer dev:u_other:google"}
+    forbidden_get = await client.get(f"/sessions/{session_id}", headers=other_headers)
+    assert forbidden_get.status_code == 404
+    forbidden_del = await client.delete(f"/sessions/{session_id}", headers=other_headers)
+    assert forbidden_del.status_code == 404
+
+    # Owner deletes the session
+    deleted = await client.delete(f"/sessions/{session_id}", headers=auth_headers)
+    assert deleted.status_code == 204
+
+    after_list = await client.get("/sessions", headers=auth_headers)
+    assert after_list.json() == []
+    after_get = await client.get(f"/sessions/{session_id}", headers=auth_headers)
+    assert after_get.status_code == 404

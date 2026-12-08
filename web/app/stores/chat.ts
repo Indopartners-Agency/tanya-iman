@@ -4,6 +4,7 @@ import {
   type AnswerSource,
   type AskResponse,
   type Citation,
+  type SessionSummary,
 } from '@tanya-iman/shared'
 
 /**
@@ -42,8 +43,8 @@ const SESSION_ID_KEY = 'ti_chat_session_id'
 const MESSAGES_KEY = 'ti_chat_messages'
 
 function loadPersistedMessages(): Message[] {
-  if (typeof sessionStorage === 'undefined') return []
   try {
+    if (typeof sessionStorage === 'undefined') return []
     const raw = sessionStorage.getItem(MESSAGES_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
@@ -54,8 +55,8 @@ function loadPersistedMessages(): Message[] {
 }
 
 function loadPersistedSessionId(): string | null {
-  if (typeof sessionStorage === 'undefined') return null
   try {
+    if (typeof sessionStorage === 'undefined') return null
     return sessionStorage.getItem(SESSION_ID_KEY)
   } catch {
     return null
@@ -65,14 +66,16 @@ function loadPersistedSessionId(): string | null {
 export const useChatStore = defineStore('chat', () => {
   const messages = ref<Message[]>(loadPersistedMessages())
   const sessionId = ref<string | null>(loadPersistedSessionId())
+  const sessions = ref<SessionSummary[]>([])
+  const loadingHistory = ref(false)
   const sending = ref(false)
   const error = ref<string | null>(null)
 
   const { t } = useCopy()
 
   function persistState() {
-    if (typeof sessionStorage === 'undefined') return
     try {
+      if (typeof sessionStorage === 'undefined') return
       if (sessionId.value) sessionStorage.setItem(SESSION_ID_KEY, sessionId.value)
       else sessionStorage.removeItem(SESSION_ID_KEY)
       const serializable = messages.value.filter((m) => !m.pending)
@@ -82,7 +85,7 @@ export const useChatStore = defineStore('chat', () => {
         sessionStorage.removeItem(MESSAGES_KEY)
       }
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage quota or sandboxed iframe errors
     }
   }
 
@@ -165,6 +168,7 @@ export const useChatStore = defineStore('chat', () => {
         liked: false,
         answerSource: response.answer_source,
       })
+      void loadSessions()
     } catch (err) {
       handleAskError(err, placeholderId, trimmed)
     } finally {
@@ -277,19 +281,107 @@ export const useChatStore = defineStore('chat', () => {
     if (failed) await retry(failed.id)
   }
 
-  function reset() {
-    messages.value = []
-    sessionId.value = null
-    error.value = null
-    if (typeof sessionStorage !== 'undefined') {
-      try {
-        sessionStorage.removeItem(SESSION_ID_KEY)
-        sessionStorage.removeItem(MESSAGES_KEY)
-      } catch {
-        // Ignore storage errors
-      }
+  async function loadSessions() {
+    const auth = useAuthStore()
+    if (!auth.isAuthenticated || auth.isGuest) {
+      sessions.value = []
+      return
+    }
+    try {
+      sessions.value = await useApi().listSessions()
+    } catch {
+      // Ignore background sidebar fetch failure
     }
   }
 
-  return { messages, sessionId, sending, error, start, ask, toggleLike, retry, retryOffline, reset }
+  async function selectSession(targetSessionId: string) {
+    if (sending.value) return
+    loadingHistory.value = true
+    error.value = null
+    try {
+      const history = await useApi().getSessionHistory(targetSessionId)
+      const loaded: Message[] = [
+        {
+          id: 'greeting',
+          role: 'iman',
+          text: t('shared.greeting'),
+        },
+      ]
+      for (const turn of history.turns) {
+        loaded.push({
+          id: `seeker_${turn.question_id}`,
+          role: 'seeker',
+          text: turn.question_text,
+        })
+        loaded.push({
+          id: turn.question_id,
+          role: 'iman',
+          text: turn.answer_text,
+          citations: turn.citations,
+          questionId: turn.question_id,
+          likeable: turn.likeable,
+          liked: turn.liked,
+          answerSource: turn.answer_source,
+        })
+      }
+      sessionId.value = history.session_id
+      messages.value = loaded
+      persistState()
+    } catch {
+      // Ignore if session no longer exists
+    } finally {
+      loadingHistory.value = false
+    }
+  }
+
+  async function startNewChat() {
+    if (sending.value) return
+    await start(true)
+  }
+
+  async function deleteSession(targetSessionId: string) {
+    try {
+      await useApi().deleteSession(targetSessionId)
+      sessions.value = sessions.value.filter((s) => s.session_id !== targetSessionId)
+      if (sessionId.value === targetSessionId) {
+        await startNewChat()
+      }
+    } catch {
+      // Ignore delete error
+    }
+  }
+
+  function reset() {
+    messages.value = []
+    sessionId.value = null
+    sessions.value = []
+    error.value = null
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(SESSION_ID_KEY)
+        sessionStorage.removeItem(MESSAGES_KEY)
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  return {
+    messages,
+    sessionId,
+    sessions,
+    loadingHistory,
+    sending,
+    error,
+    start,
+    ask,
+    toggleLike,
+    retry,
+    retryOffline,
+    loadSessions,
+    selectSession,
+    startNewChat,
+    deleteSession,
+    reset,
+  }
 })

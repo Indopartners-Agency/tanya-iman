@@ -14,6 +14,23 @@ const chat = useChatStore()
 const router = useRouter()
 
 const menuOpen = ref(false)
+const sidebarOpen = ref(true)
+
+const showHistorySidebar = computed(
+  () => !props.embed && auth.isAuthenticated && !auth.isGuest,
+)
+
+onMounted(() => {
+  if (typeof window !== 'undefined' && window.innerWidth < 768) {
+    sidebarOpen.value = false
+  }
+})
+
+function closeMobileSidebar() {
+  if (typeof window !== 'undefined' && window.innerWidth < 768) {
+    sidebarOpen.value = false
+  }
+}
 
 // In embed mode the host page sizes its iframe from what we report.
 useEmbedHeight(computed(() => Boolean(props.embed)))
@@ -44,7 +61,32 @@ async function signOut() {
       v-if="!embed"
       class="flex items-center justify-between border-b border-subtle bg-surface px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
     >
-      <h1 class="font-serif text-[17px] text-primary">{{ t('ui.app_name') }}</h1>
+      <div class="flex items-center gap-2">
+        <button
+          v-if="showHistorySidebar"
+          type="button"
+          class="grid h-10 w-10 place-items-center rounded-lg text-secondary transition hover:bg-raised"
+          :aria-label="t('ui.history_toggle')"
+          :aria-expanded="sidebarOpen"
+          @click="sidebarOpen = !sidebarOpen"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            class="h-5 w-5"
+            aria-hidden="true"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zM2 10a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 10zm0 5.25a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75a.75.75 0 01-.75-.75z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </button>
+
+        <h1 class="font-serif text-[17px] text-primary">{{ t('ui.app_name') }}</h1>
+      </div>
 
       <div class="relative">
         <button
@@ -93,7 +135,17 @@ async function signOut() {
       {{ t('shared.source_note') }}
     </p>
 
-    <slot />
+    <div class="relative flex flex-1 overflow-hidden">
+      <ChatHistorySidebar
+        v-if="showHistorySidebar"
+        :open="sidebarOpen"
+        @close="closeMobileSidebar"
+      />
+
+      <div class="flex flex-1 flex-col overflow-hidden">
+        <slot />
+      </div>
+    </div>
 
     <!-- F-4: reachable from every screen, including inside the widget. -->
     <footer class="border-t border-subtle bg-surface px-4 py-2 text-center">

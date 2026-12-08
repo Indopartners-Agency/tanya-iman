@@ -105,13 +105,34 @@ class MemoryStorage:
     async def get_session(self, session_id: str) -> Session | None:
         return self._sessions.get(session_id)
 
-    async def record_turn(self, session_id: str, now: datetime, ttl_hours: int) -> None:
+    async def record_turn(
+        self,
+        session_id: str,
+        now: datetime,
+        ttl_hours: int,
+        title: str | None = None,
+    ) -> None:
         session = self._sessions.get(session_id)
         if session is None:
             return
         session.last_message_at = now
         session.expires_at = now + timedelta(hours=ttl_hours)
         session.message_count += 1
+        if title and not session.title:
+            session.title = title
+
+    async def list_user_sessions(self, uid: str, limit: int = 50) -> list[Session]:
+        rows = [s for s in self._sessions.values() if s.uid == uid and s.message_count > 0]
+        rows.sort(key=lambda s: s.last_message_at, reverse=True)
+        return rows[:limit]
+
+    async def list_session_questions(self, session_id: str) -> list[Question]:
+        rows = [q for q in self._questions.values() if q.session_id == session_id]
+        rows.sort(key=lambda q: q.created_at)
+        return rows
+
+    async def delete_session(self, session_id: str) -> None:
+        self._sessions.pop(session_id, None)
 
     # --- questions -----------------------------------------------------------
 

@@ -41,12 +41,12 @@ function onOnline() {
 
 onMounted(async () => {
   window.addEventListener('online', onOnline)
-  if (!auth.isAuthenticated && !demo) {
+  if ((demo || embed.value) && !auth.isAuthenticated) await auth.signInAsGuest()
+  if (!auth.isAuthenticated && !demo && !embed.value) {
     await router.replace('/')
     return
   }
-  if (demo && !auth.isAuthenticated) await auth.signInAsGuest()
-  await chat.start()
+  await Promise.all([chat.start(), chat.loadSessions()])
 })
 
 onUnmounted(() => window.removeEventListener('online', onOnline))

@@ -41,6 +41,31 @@ export interface CreateSessionResponse {
   session_id: string
 }
 
+export interface SessionSummary {
+  session_id: string
+  title: string
+  started_at: string
+  last_message_at: string
+  message_count: number
+}
+
+export interface SessionTurn {
+  question_id: string
+  question_text: string
+  answer_text: string
+  answer_source: AnswerSource
+  citations: Citation[]
+  likeable: boolean
+  liked: boolean
+  created_at: string
+}
+
+export interface SessionHistoryResponse {
+  session_id: string
+  title: string
+  turns: SessionTurn[]
+}
+
 export interface AskRequest {
   session_id: string
   text: string

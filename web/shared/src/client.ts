@@ -11,6 +11,8 @@ import type {
   CreateSessionResponse,
   HealthResponse,
   LikeResponse,
+  SessionHistoryResponse,
+  SessionSummary,
 } from './types'
 
 export class ApiError extends Error {
@@ -62,6 +64,10 @@ export function createClient(options: ClientOptions) {
       )
     }
 
+    if (response.status === 204) {
+      return undefined as T
+    }
+
     return (await response.json()) as T
   }
 
@@ -72,6 +78,16 @@ export function createClient(options: ClientOptions) {
       request<CreateSessionResponse>('/sessions', {
         method: 'POST',
         body: JSON.stringify(payload),
+      }),
+
+    listSessions: () => request<SessionSummary[]>('/sessions'),
+
+    getSessionHistory: (sessionId: string) =>
+      request<SessionHistoryResponse>(`/sessions/${encodeURIComponent(sessionId)}`),
+
+    deleteSession: (sessionId: string) =>
+      request<void>(`/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
       }),
 
     ask: (payload: AskRequest) =>
