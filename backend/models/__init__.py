@@ -40,6 +40,7 @@ from models.schemas import (
     SessionSummary,
     SessionTurn,
     SystemConfig,
+    TerminologyRule,
     Topic,
     User,
 )
@@ -83,6 +84,7 @@ __all__ = [
     "SessionSummary",
     "SessionTurn",
     "SystemConfig",
+    "TerminologyRule",
     "Topic",
     "User",
     "ValidatorCode",

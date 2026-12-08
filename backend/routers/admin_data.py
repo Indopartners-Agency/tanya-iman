@@ -24,7 +24,7 @@ from config.loader import approved_domains
 from config.loader import topics as get_canonical_topics
 from engine.validators import _BIBLE_RE, _QURAN_RE, ComplianceValidator
 from ingestion.crawler import is_non_article_page
-from models import AdminAuditLog, AdminUser, Citation, SystemConfig
+from models import AdminAuditLog, AdminUser, Citation, SystemConfig, TerminologyRule
 from models.enums import AdminRole, AnswerSource, ArticleStatus, ChunkDecision, ValidatorCode
 from routers.admin_auth import require_admin
 from routers.deps import StorageDep
@@ -37,6 +37,13 @@ from services.clustering import (
 )
 from services.clustering import (
     rename_cluster as service_rename_cluster,
+)
+from services.terminology import (
+    get_active_terminology_rules,
+    invalidate_terminology_cache,
+    list_all_terminology_rules,
+    normalize_term_input,
+    normalize_terminology,
 )
 from services.text import MAX_WORDS, MIN_WORDS, count_words
 
@@ -1880,3 +1887,267 @@ async def run_retention_purge(
 
     purged = await storage.purge_questions_older_than(cutoff)
     return RetentionPurgeResponse(purged_count=purged, cutoff=cutoff.isoformat())
+
+
+# --- Terminology management (BL-ADMIN-012) -----------------------------------
+
+
+class TerminologyRuleResponse(BaseModel):
+    id: str
+    avoid_term: str
+    preferred_term: str
+    note: str = ""
+    is_active: bool = True
+    created_at: str
+    updated_at: str
+    updated_by: str | None = None
+
+
+class CreateTerminologyRequest(BaseModel):
+    avoid_term: str
+    preferred_term: str
+    note: str = ""
+    is_active: bool = True
+
+
+class UpdateTerminologyRequest(BaseModel):
+    avoid_term: str | None = None
+    preferred_term: str | None = None
+    note: str | None = None
+    is_active: bool | None = None
+
+
+class TerminologyPreviewRequest(BaseModel):
+    text: str
+
+
+class TerminologyReplacementItem(BaseModel):
+    avoid_term: str
+    preferred_term: str
+    count: int
+
+
+class TerminologyPreviewResponse(BaseModel):
+    original_text: str
+    normalized_text: str
+    replacements: list[TerminologyReplacementItem] = Field(default_factory=list)
+
+
+def _to_terminology_response(rule: TerminologyRule) -> TerminologyRuleResponse:
+    return TerminologyRuleResponse(
+        id=rule.id,
+        avoid_term=rule.avoid_term,
+        preferred_term=rule.preferred_term,
+        note=rule.note,
+        is_active=rule.is_active,
+        created_at=rule.created_at.isoformat(),
+        updated_at=rule.updated_at.isoformat(),
+        updated_by=rule.updated_by,
+    )
+
+
+def _validate_terminology_fields(
+    avoid_term: str, preferred_term: str, note: str
+) -> tuple[str, str, str]:
+    clean_avoid = normalize_term_input(avoid_term)
+    clean_preferred = normalize_term_input(preferred_term)
+    clean_note = (note or "").strip()
+
+    if not clean_avoid or len(clean_avoid) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Kata yang dihindari wajib diisi (1–100 karakter).",
+        )
+    if not clean_preferred or len(clean_preferred) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Kata pengganti wajib diisi (1–100 karakter).",
+        )
+    if clean_avoid.casefold() == clean_preferred.casefold():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Kata yang dihindari dan kata pengganti tidak boleh sama.",
+        )
+    if len(clean_note) > 300:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Catatan maksimal 300 karakter.",
+        )
+    return clean_avoid, clean_preferred, clean_note
+
+
+@router.get("/terminology", response_model=list[TerminologyRuleResponse])
+async def list_terminology(
+    storage: StorageDep,
+    admin: AdminDep,
+) -> list[TerminologyRuleResponse]:
+    """Return all terminology rules (active and inactive) for all admin roles."""
+    rules = await list_all_terminology_rules(storage)
+    return [_to_terminology_response(r) for r in rules]
+
+
+@router.post(
+    "/terminology",
+    response_model=TerminologyRuleResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_terminology(
+    payload: CreateTerminologyRequest,
+    storage: StorageDep,
+    admin: EditorDep,
+) -> TerminologyRuleResponse:
+    """Create a new terminology replacement rule (editor or super_admin)."""
+    clean_avoid, clean_preferred, clean_note = _validate_terminology_fields(
+        payload.avoid_term, payload.preferred_term, payload.note
+    )
+    existing = await list_all_terminology_rules(storage)
+    if any(r.avoid_term.casefold() == clean_avoid.casefold() for r in existing):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Aturan untuk kata '{clean_avoid}' sudah ada.",
+        )
+
+    now = datetime.now(UTC)
+    rule = TerminologyRule(
+        id=f"term_{uuid.uuid4().hex[:12]}",
+        avoid_term=clean_avoid,
+        preferred_term=clean_preferred,
+        note=clean_note,
+        is_active=payload.is_active,
+        created_at=now,
+        updated_at=now,
+        updated_by=admin.email,
+    )
+    await storage.save_terminology_rule(rule)
+    invalidate_terminology_cache()
+
+    await storage.save_audit_log(
+        AdminAuditLog(
+            id=f"aud_{uuid.uuid4().hex[:12]}",
+            admin_id=admin.email,
+            action="terminology_create",
+            target_id=rule.id,
+            detail=f"Added terminology rule '{rule.avoid_term}' -> '{rule.preferred_term}'",
+            created_at=now,
+        )
+    )
+    return _to_terminology_response(rule)
+
+
+@router.patch("/terminology/{rule_id}", response_model=TerminologyRuleResponse)
+async def update_terminology(
+    rule_id: str,
+    payload: UpdateTerminologyRequest,
+    storage: StorageDep,
+    admin: EditorDep,
+) -> TerminologyRuleResponse:
+    """Update or toggle an existing terminology rule (editor or super_admin)."""
+    existing_rules = await list_all_terminology_rules(storage)
+    rule = next((r for r in existing_rules if r.id == rule_id), None)
+    if rule is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Aturan terminologi tidak ditemukan.",
+        )
+
+    next_avoid = payload.avoid_term if payload.avoid_term is not None else rule.avoid_term
+    next_preferred = (
+        payload.preferred_term if payload.preferred_term is not None else rule.preferred_term
+    )
+    next_note = payload.note if payload.note is not None else rule.note
+    next_active = payload.is_active if payload.is_active is not None else rule.is_active
+
+    clean_avoid, clean_preferred, clean_note = _validate_terminology_fields(
+        next_avoid, next_preferred, next_note
+    )
+    if any(
+        r.id != rule_id and r.avoid_term.casefold() == clean_avoid.casefold()
+        for r in existing_rules
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Aturan untuk kata '{clean_avoid}' sudah ada.",
+        )
+
+    now = datetime.now(UTC)
+    updated = TerminologyRule(
+        id=rule.id,
+        avoid_term=clean_avoid,
+        preferred_term=clean_preferred,
+        note=clean_note,
+        is_active=next_active,
+        created_at=rule.created_at,
+        updated_at=now,
+        updated_by=admin.email,
+    )
+    await storage.save_terminology_rule(updated)
+    invalidate_terminology_cache()
+
+    await storage.save_audit_log(
+        AdminAuditLog(
+            id=f"aud_{uuid.uuid4().hex[:12]}",
+            admin_id=admin.email,
+            action="terminology_update",
+            target_id=updated.id,
+            detail=(
+                f"Updated terminology rule '{updated.avoid_term}' -> '{updated.preferred_term}' "
+                f"(active={updated.is_active})"
+            ),
+            created_at=now,
+        )
+    )
+    return _to_terminology_response(updated)
+
+
+@router.delete("/terminology/{rule_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_terminology(
+    rule_id: str,
+    storage: StorageDep,
+    admin: EditorDep,
+) -> Response:
+    """Permanently delete a terminology rule (editor or super_admin)."""
+    await list_all_terminology_rules(storage)
+    rule = await storage.get_terminology_rule(rule_id)
+    if rule is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Aturan terminologi tidak ditemukan.",
+        )
+
+    await storage.delete_terminology_rule(rule_id)
+    invalidate_terminology_cache()
+
+    await storage.save_audit_log(
+        AdminAuditLog(
+            id=f"aud_{uuid.uuid4().hex[:12]}",
+            admin_id=admin.email,
+            action="terminology_delete",
+            target_id=rule_id,
+            detail=f"Deleted terminology rule '{rule.avoid_term}' -> '{rule.preferred_term}'",
+            created_at=datetime.now(UTC),
+        )
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/terminology/preview", response_model=TerminologyPreviewResponse)
+async def preview_terminology(
+    payload: TerminologyPreviewRequest,
+    storage: StorageDep,
+    admin: AdminDep,
+) -> TerminologyPreviewResponse:
+    """Run active terminology normalization against sample text for live preview."""
+    active_rules = await get_active_terminology_rules(storage)
+    res = normalize_terminology(payload.text, active_rules)
+    return TerminologyPreviewResponse(
+        original_text=payload.text,
+        normalized_text=res.text,
+        replacements=[
+            TerminologyReplacementItem(
+                avoid_term=m.avoid_term,
+                preferred_term=m.preferred_term,
+                count=m.count,
+            )
+            for m in res.replacements
+        ],
+    )

@@ -136,6 +136,17 @@ class SystemConfig(BaseModel):
     updated_at: datetime | None = None
 
 
+class TerminologyRule(BaseModel):
+    id: str
+    avoid_term: str
+    preferred_term: str
+    note: str = ""
+    is_active: bool = True
+    created_at: datetime
+    updated_at: datetime
+    updated_by: str | None = None
+
+
 class Article(BaseModel):
     id: str
     site: str

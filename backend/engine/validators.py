@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from config.loader import approved_domains
 from models.enums import ArticleStatus, ValidatorCode
-from models.schemas import ArticleChunk, Citation
+from models.schemas import ArticleChunk, Citation, TerminologyRule
 from services.text import MAX_WORDS, MIN_WORDS, count_words
 
 logger = logging.getLogger(__name__)
@@ -136,6 +137,7 @@ class ComplianceValidator:
         retrieved_chunks: list[ArticleChunk] | None = None,
         citations: list[Citation] | None = None,
         article_statuses: dict[str, ArticleStatus] | None = None,
+        terminology_rules: Sequence[TerminologyRule] | None = None,
     ) -> ValidationResult:
         failures: list[ValidatorFailure] = []
 
@@ -157,15 +159,37 @@ class ComplianceValidator:
             )
 
         # --- V2: Terminology ---
-        forbidden_match = _FORBIDDEN_TERMS_RE.search(answer)
-        if forbidden_match:
-            term = forbidden_match.group(0)
-            failures.append(
-                ValidatorFailure(
-                    ValidatorCode.v2_forbidden_term,
-                    f"Jawaban memuat kata terlarang '{term}'. Gunakan 'Allah' / 'Isa Al-Masih'.",
+        if terminology_rules is None:
+            forbidden_match = _FORBIDDEN_TERMS_RE.search(answer)
+            if forbidden_match:
+                term = forbidden_match.group(0)
+                failures.append(
+                    ValidatorFailure(
+                        ValidatorCode.v2_forbidden_term,
+                        f"Jawaban memuat kata terlarang '{term}'. "
+                        "Gunakan 'Allah' / 'Isa Al-Masih'.",
+                    )
                 )
-            )
+        else:
+            active_rules = [r for r in terminology_rules if r.is_active]
+            if active_rules:
+                sorted_rules = sorted(active_rules, key=lambda r: len(r.avoid_term), reverse=True)
+                avoid_lookup = {r.avoid_term.casefold(): r for r in sorted_rules}
+                dynamic_re = re.compile(
+                    r"\b(" + "|".join(re.escape(r.avoid_term) for r in sorted_rules) + r")\b",
+                    re.IGNORECASE,
+                )
+                dyn_match = dynamic_re.search(answer)
+                if dyn_match:
+                    matched_term = dyn_match.group(0)
+                    matched_rule = avoid_lookup.get(matched_term.casefold())
+                    pref = matched_rule.preferred_term if matched_rule else "istilah yang disetujui"
+                    failures.append(
+                        ValidatorFailure(
+                            ValidatorCode.v2_forbidden_term,
+                            f"Jawaban memuat istilah terlarang '{matched_term}'. Gunakan '{pref}'.",
+                        )
+                    )
 
         if not _REQUIRED_TERMS_RE.search(answer):
             failures.append(

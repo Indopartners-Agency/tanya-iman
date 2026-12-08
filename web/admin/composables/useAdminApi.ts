@@ -1,6 +1,82 @@
 import { useSessionStore } from '~/stores/session'
 import * as fixtures from '~/demo/fixtures'
 
+export interface TerminologyRuleItem {
+  id: string
+  avoid_term: string
+  preferred_term: string
+  note: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+  updated_by: string | null
+}
+
+export interface TerminologyReplacementItem {
+  avoid_term: string
+  preferred_term: string
+  count: number
+}
+
+export interface TerminologyPreviewResponse {
+  original_text: string
+  normalized_text: string
+  replacements: TerminologyReplacementItem[]
+}
+
+const DEMO_TERMINOLOGY_RULES: TerminologyRuleItem[] = [
+  {
+    id: 'term_demo_1',
+    avoid_term: 'Tuhan',
+    preferred_term: 'Allah',
+    note: 'Gunakan "Allah" untuk merujuk kepada Sang Pencipta.',
+    is_active: true,
+    created_at: '2026-12-08T05:00:00Z',
+    updated_at: '2026-12-08T05:00:00Z',
+    updated_by: 'system',
+  },
+  {
+    id: 'term_demo_2',
+    avoid_term: 'Yesus',
+    preferred_term: 'Isa Al-Masih',
+    note: 'Gunakan "Isa Al-Masih" secara konsisten di seluruh jawaban.',
+    is_active: true,
+    created_at: '2026-12-08T05:00:00Z',
+    updated_at: '2026-12-08T05:00:00Z',
+    updated_by: 'system',
+  },
+  {
+    id: 'term_demo_3',
+    avoid_term: 'Jesus',
+    preferred_term: 'Isa Al-Masih',
+    note: 'Gunakan bentuk bahasa Indonesia "Isa Al-Masih".',
+    is_active: true,
+    created_at: '2026-12-08T05:00:00Z',
+    updated_at: '2026-12-08T05:00:00Z',
+    updated_by: 'system',
+  },
+  {
+    id: 'term_demo_4',
+    avoid_term: 'sorga',
+    preferred_term: 'surga',
+    note: 'Gunakan ejaan baku "surga".',
+    is_active: true,
+    created_at: '2026-12-08T05:00:00Z',
+    updated_at: '2026-12-08T05:00:00Z',
+    updated_by: 'system',
+  },
+  {
+    id: 'term_demo_5',
+    avoid_term: 'kasih karunia',
+    preferred_term: 'rahmat',
+    note: 'Gunakan kata "rahmat" agar lebih akrab bagi pembaca Muslim.',
+    is_active: true,
+    created_at: '2026-12-08T05:00:00Z',
+    updated_at: '2026-12-08T05:00:00Z',
+    updated_by: 'system',
+  },
+]
+
 export function useAdminApi() {
   const config = useRuntimeConfig()
   const session = useSessionStore()
@@ -584,6 +660,113 @@ export function useAdminApi() {
     }))
   }
 
+  // --- Terminology (BL-ADMIN-012) ---
+  const demoTerminology = useState<TerminologyRuleItem[]>('admin_demo_terminology', () =>
+    DEMO_TERMINOLOGY_RULES.map((r) => ({ ...r })),
+  )
+
+  async function listTerminology(): Promise<TerminologyRuleItem[]> {
+    if (demo) return demoTerminology.value.map((r) => ({ ...r }))
+    return request<TerminologyRuleItem[]>('/api/admin/terminology')
+  }
+
+  async function createTerminology(payload: {
+    avoid_term: string
+    preferred_term: string
+    note?: string
+    is_active?: boolean
+  }): Promise<TerminologyRuleItem> {
+    if (demo) {
+      const now = new Date().toISOString()
+      const created: TerminologyRuleItem = {
+        id: `term_demo_${Date.now()}`,
+        avoid_term: payload.avoid_term.trim(),
+        preferred_term: payload.preferred_term.trim(),
+        note: (payload.note || '').trim(),
+        is_active: payload.is_active ?? true,
+        created_at: now,
+        updated_at: now,
+        updated_by: session.email || 'editor@tanyaiman.id',
+      }
+      demoTerminology.value.push(created)
+      return created
+    }
+    return request<TerminologyRuleItem>('/api/admin/terminology', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  }
+
+  async function updateTerminology(
+    id: string,
+    payload: {
+      avoid_term?: string
+      preferred_term?: string
+      note?: string
+      is_active?: boolean
+    },
+  ): Promise<TerminologyRuleItem> {
+    if (demo) {
+      const idx = demoTerminology.value.findIndex((r) => r.id === id)
+      if (idx < 0) throw new Error('Aturan terminologi tidak ditemukan.')
+      const prev = demoTerminology.value[idx]!
+      const updated: TerminologyRuleItem = {
+        ...prev,
+        avoid_term: payload.avoid_term !== undefined ? payload.avoid_term.trim() : prev.avoid_term,
+        preferred_term:
+          payload.preferred_term !== undefined ? payload.preferred_term.trim() : prev.preferred_term,
+        note: payload.note !== undefined ? payload.note.trim() : prev.note,
+        is_active: payload.is_active !== undefined ? payload.is_active : prev.is_active,
+        updated_at: new Date().toISOString(),
+        updated_by: session.email || 'editor@tanyaiman.id',
+      }
+      demoTerminology.value[idx] = updated
+      return updated
+    }
+    return request<TerminologyRuleItem>(`/api/admin/terminology/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  }
+
+  async function deleteTerminology(id: string): Promise<void> {
+    if (demo) {
+      demoTerminology.value = demoTerminology.value.filter((r) => r.id !== id)
+      return
+    }
+    await request<void>(`/api/admin/terminology/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async function previewTerminology(text: string): Promise<TerminologyPreviewResponse> {
+    if (demo) {
+      let out = text
+      const replacements: TerminologyReplacementItem[] = []
+      const active = [...demoTerminology.value]
+        .filter((r) => r.is_active)
+        .sort((a, b) => b.avoid_term.length - a.avoid_term.length)
+      for (const r of active) {
+        const escaped = r.avoid_term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const re = new RegExp(`\\b${escaped}\\b`, 'gi')
+        const matches = out.match(re)
+        if (matches && matches.length > 0) {
+          replacements.push({
+            avoid_term: r.avoid_term,
+            preferred_term: r.preferred_term,
+            count: matches.length,
+          })
+          out = out.replace(re, r.preferred_term)
+        }
+      }
+      return { original_text: text, normalized_text: out, replacements }
+    }
+    return request<TerminologyPreviewResponse>('/api/admin/terminology/preview', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    })
+  }
+
   return {
     liveGapCount,
     liveReviewCount,
@@ -614,5 +797,10 @@ export function useAdminApi() {
     promoteCluster,
     deleteCluster,
     getAuditLogs,
+    listTerminology,
+    createTerminology,
+    updateTerminology,
+    deleteTerminology,
+    previewTerminology,
   }
 }

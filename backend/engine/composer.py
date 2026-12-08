@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -19,27 +19,19 @@ from config import get_settings
 from config.loader import prompt
 from engine.retriever import is_followup_question
 from engine.validators import ValidatorFailure, format_failures_for_repair
-from models.schemas import ArticleChunk, Question
+from models.schemas import ArticleChunk, Question, TerminologyRule
 from providers.llm import LLMProvider, get_llm
+from services.terminology import format_rules_for_prompt, normalize_terminology
 
 logger = logging.getLogger(__name__)
 
 
-def normalize_answer_terminology(text: str) -> str:
-    """Strictly map Yesus/Jesus -> Isa Al-Masih and Tuhan/TUHAN -> Allah in AI answers."""
-    if not text:
-        return text
-    out = re.sub(
-        r"\b(?:Tuhan\s+)?(?:Yesus|Jesus)(?:\s+(?:Kristus|Christ|Al-Masih))?\b",
-        "Isa Al-Masih",
-        text,
-        flags=re.IGNORECASE,
-    )
-    out = re.sub(r"\b(?:Tuhan|TUHAN)\s+Isa(?:\s+Al-Masih)?\b", "Isa Al-Masih", out)
-    out = re.sub(r"\b(?:Tuhan|TUHAN)\s+Allah\b", "Allah", out)
-    out = re.sub(r"\b(?:Tuhan|TUHAN)\b", "Allah", out)
-    out = re.sub(r"\bIsa\s+Al-Masih(?:\s+Al-Masih)+\b", "Isa Al-Masih", out, flags=re.IGNORECASE)
-    return out
+def normalize_answer_terminology(
+    text: str,
+    rules: Sequence[TerminologyRule] | None = None,
+) -> str:
+    """Apply terminology replacement rules to AI answers."""
+    return normalize_terminology(text, rules).text
 
 
 @dataclass
@@ -89,12 +81,7 @@ class AnswerComposer:
         for q in context[-2:]:
             q_topic = getattr(q, "topic_slug", None)
             if not followup:
-                if (
-                    topic_slug
-                    and topic_slug != "lainnya"
-                    and q_topic
-                    and q_topic != topic_slug
-                ):
+                if topic_slug and topic_slug != "lainnya" and q_topic and q_topic != topic_slug:
                     continue
                 if not topic_slug or topic_slug == "lainnya":
                     continue
@@ -109,14 +96,17 @@ class AnswerComposer:
         question: str,
         context: list[Question] | None,
         topic_slug: str | None = None,
+        terminology_rules: Sequence[TerminologyRule] | None = None,
     ) -> str:
         base = prompt("composer")
         passages_text = self._render_passages(chunks)
         turns_text = self._render_recent_turns(context, question=question, topic_slug=topic_slug)
+        rules_text = format_rules_for_prompt(terminology_rules)
         return (
             base.replace("{passages}", passages_text)
             .replace("{question}", question.strip())
             .replace("{recent_turns}", turns_text)
+            .replace("{terminology_rules}", rules_text)
         )
 
     async def _call_llm(self, system: str, user: str) -> tuple[dict[str, Any], str]:
@@ -147,16 +137,28 @@ class AnswerComposer:
         chunks: list[ArticleChunk],
         context: list[Question] | None = None,
         topic_slug: str | None = None,
+        terminology_rules: Sequence[TerminologyRule] | None = None,
     ) -> ComposerResult:
         settings = get_settings()
-        system = self._render_composer_system(chunks, question, context, topic_slug=topic_slug)
+        system = self._render_composer_system(
+            chunks,
+            question,
+            context,
+            topic_slug=topic_slug,
+            terminology_rules=terminology_rules,
+        )
         user = (
             f"Silakan jawab pertanyaan berikut berdasarkan kutipan yang diberikan: "
             f"'{question.strip()}'"
         )
 
         raw, model_name = await self._call_llm(system, user)
-        return self._parse_result(raw, model_name, settings.prompt_version)
+        return self._parse_result(
+            raw,
+            model_name,
+            settings.prompt_version,
+            terminology_rules=terminology_rules,
+        )
 
     async def repair(
         self,
@@ -165,14 +167,18 @@ class AnswerComposer:
         chunks: list[ArticleChunk],
         question: str,
         previous_used_passages: list[int] | None = None,
+        terminology_rules: Sequence[TerminologyRule] | None = None,
     ) -> ComposerResult:
         """Run single repair attempt on answer draft (AI Spec 8.6, 9.3)."""
         settings = get_settings()
         failure_list_str = format_failures_for_repair(failures)
+        rules_text = format_rules_for_prompt(terminology_rules)
 
         repair_tmpl = prompt("repair")
-        repair_system = repair_tmpl.replace("{failure_list}", failure_list_str).replace(
-            "{previous_answer}", previous_answer
+        repair_system = (
+            repair_tmpl.replace("{failure_list}", failure_list_str)
+            .replace("{previous_answer}", previous_answer)
+            .replace("{terminology_rules}", rules_text)
         )
 
         user_prompt = (
@@ -183,7 +189,11 @@ class AnswerComposer:
 
         raw, model_name = await self._call_llm(repair_system, user_prompt)
         return self._parse_result(
-            raw, model_name, settings.prompt_version, default_used_passages=previous_used_passages
+            raw,
+            model_name,
+            settings.prompt_version,
+            default_used_passages=previous_used_passages,
+            terminology_rules=terminology_rules,
         )
 
     def _parse_result(
@@ -192,6 +202,7 @@ class AnswerComposer:
         model_name: str,
         prompt_version: str,
         default_used_passages: list[int] | None = None,
+        terminology_rules: Sequence[TerminologyRule] | None = None,
     ) -> ComposerResult:
         answer = str(
             raw.get("answer")
@@ -201,7 +212,7 @@ class AnswerComposer:
             or ""
         ).strip()
         if answer and not model_name.startswith("fake"):
-            answer = normalize_answer_terminology(answer)
+            answer = normalize_answer_terminology(answer, rules=terminology_rules)
         used_raw = raw.get("used_passages") or raw.get("passages") or default_used_passages or [1]
         used_passages = [int(x) for x in used_raw if isinstance(x, (int, str)) and str(x).isdigit()]
         if not used_passages and default_used_passages:

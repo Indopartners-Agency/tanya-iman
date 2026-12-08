@@ -33,6 +33,7 @@ const nav = computed(() => [
   { to: '/serupa', label: t('nav.clusters'), badge: 0 },
   { to: '/kekosongan', label: t('nav.gaps'), badge: api.liveGapCount.value },
   { to: '/tinjauan', label: t('nav.review'), badge: api.liveReviewCount.value },
+  { to: '/terminologi', label: t('nav.terminology'), badge: 0 },
   ...(session.canAdminister
     ? [{ to: '/pengaturan', label: t('nav.settings'), badge: 0 }]
     : []),

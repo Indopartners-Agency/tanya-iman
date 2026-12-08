@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config.loader import topics as load_topics
 from models import SystemConfig, Topic
+from services.terminology import ensure_default_terminology_seeded
 from storage import Storage, get_storage
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,9 @@ async def seed_database(storage: Storage) -> None:
             logger.info("Initialized system_config: %s = %s", key, value)
         else:
             logger.debug("Preserved existing system_config: %s", key)
+
+    # 3. One-time default terminology rules seed (BL-ADMIN-012)
+    await ensure_default_terminology_seeded(storage)
 
 
 async def main() -> None:

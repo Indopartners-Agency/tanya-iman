@@ -25,6 +25,7 @@ from engine.retriever import VectorRetriever
 from engine.validators import ComplianceValidator
 from models.enums import AnswerSource, Relevance
 from models.schemas import Citation, EngineResult
+from services.terminology import get_active_terminology_rules
 from storage import Storage, get_storage
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,9 @@ class RAGEngine(AnswerEngine):
         # Pass up to 4 retrieved passages to composer
         passages = retrieval.chunks[:4]
 
+        # Load active admin-managed terminology rules (cached) for AI answers
+        terminology_rules = await get_active_terminology_rules(self.storage)
+
         # Step 4: Answer Composer (F-11 through F-14, AI Spec 7)
         try:
             comp_res = await self.composer.compose(
@@ -134,11 +138,20 @@ class RAGEngine(AnswerEngine):
                 passages,
                 request.context,
                 topic_slug=class_res.topic_slug,
+                terminology_rules=terminology_rules,
             )
         except TypeError:
-            comp_res = await self.composer.compose(
-                request.question_text, passages, request.context
-            )
+            try:
+                comp_res = await self.composer.compose(
+                    request.question_text,
+                    passages,
+                    request.context,
+                    topic_slug=class_res.topic_slug,
+                )
+            except TypeError:
+                comp_res = await self.composer.compose(
+                    request.question_text, passages, request.context
+                )
 
         # Assemble citations from used_passages indices (up to 2 citations per F-14)
         citations = self._assemble_citations(passages, comp_res.used_passages)
@@ -149,6 +162,7 @@ class RAGEngine(AnswerEngine):
             used_passages=comp_res.used_passages,
             retrieved_chunks=passages,
             citations=citations,
+            terminology_rules=terminology_rules,
         )
 
         if not val_res.valid:
@@ -157,19 +171,30 @@ class RAGEngine(AnswerEngine):
                 val_res.codes,
             )
             # Execute exactly one repair attempt (AI Spec 8.6)
-            repaired_comp = await self.composer.repair(
-                comp_res.answer,
-                val_res.failures,
-                passages,
-                request.question_text,
-                previous_used_passages=comp_res.used_passages,
-            )
+            try:
+                repaired_comp = await self.composer.repair(
+                    comp_res.answer,
+                    val_res.failures,
+                    passages,
+                    request.question_text,
+                    previous_used_passages=comp_res.used_passages,
+                    terminology_rules=terminology_rules,
+                )
+            except TypeError:
+                repaired_comp = await self.composer.repair(
+                    comp_res.answer,
+                    val_res.failures,
+                    passages,
+                    request.question_text,
+                    previous_used_passages=comp_res.used_passages,
+                )
             repaired_citations = self._assemble_citations(passages, repaired_comp.used_passages)
             repaired_val = self.validator.validate(
                 repaired_comp.answer,
                 used_passages=repaired_comp.used_passages,
                 retrieved_chunks=passages,
                 citations=repaired_citations,
+                terminology_rules=terminology_rules,
             )
 
             if not repaired_val.valid:

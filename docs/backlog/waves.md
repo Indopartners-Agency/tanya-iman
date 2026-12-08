@@ -2,7 +2,7 @@
 
 Tactical **order of work** for open and scheduled items in [backlog.md](backlog.md). Strategic phases stay in [Project Implementation Plan](../project-implementation-plan.md) (PIP).
 
-**Last updated:** 2026-12-08 — Waves 1, 2, 3, 5, 6, 7, 8 & 9 shipped; Wave 10 active; Wave 11 planned (Admin Terminology Management); Wave 4 (Phone & OTP Auth) deferred/superseded by Google Sign-In.
+**Last updated:** 2026-12-08 — Waves 1, 2, 3, 5, 6, 7, 8, 9 & 11 shipped; Wave 10 active; Wave 4 (Phone & OTP Auth) deferred/superseded by Google Sign-In.
 
 ---
 
@@ -10,8 +10,8 @@ Tactical **order of work** for open and scheduled items in [backlog.md](backlog.
 
 | # | Wave | Status | Scope |
 |---|------|--------|-------|
-| **11** | **Wave 11** | 📋 planned | Admin Terminology Management — Editable `Avoid → Use` (+ LLM notes) table in Admin Portal (`/terminologi`) with live 3-layer enforcement on AI answers & `Uji Teks` preview (**BL-ADMIN-012**) — [Spec](../admin-terminology-specification.md) |
 | **10** | **Wave 10** | ⏳ active | Seeker Google Sign-In & Ingestion Automation — Replace SMS login with Google Sign-In, Admin live crawler background trigger, and scheduled Cloud Run Ingestion Job (**BL-AUTH-005**, **BL-OPS-002**) |
+| — | **Wave 11** | ✅ shipped | Admin Terminology Management — Editable `Avoid → Use` (+ LLM notes) table in Admin Portal (`/terminologi`) with live 3-layer enforcement on AI answers & `Uji Teks` preview (**BL-ADMIN-012**) — [Spec](../admin-terminology-specification.md) |
 | — | **Wave 9** | ✅ shipped | Client Feedback & RAG Engine Refinement — Multi-turn topic isolation, non-article URL filter, 350-word cap, and strict answer terminology normalization (**BL-ENG-006**, **BL-CORP-005**, **BL-ENG-007**, **BL-ENG-008**) |
 | — | **Wave 8** | ✅ shipped | PRD & UX Compliance Audit Remediation — Admin route protection, real corpus citations & V1–V4 validation, gap/topic/cluster refinements, unified review queue & question diagnostics, question filters & CSV export, interactive settings & ingestion controls, seeker chat persistence & answer states, RAG validator fallback (**BL-SEC-003**, **BL-ENG-005**, **BL-ADMIN-007** – **BL-ADMIN-011**, **BL-UI-001**) |
 | — | **Wave 7** | ✅ shipped | Editorial Surface & Admin Portal — Question review, live chunk diagnostics, topic metrics, curated editor, live clustering pipeline & backfill, gaps, question delete, CORS fix, and audit logs (**BL-ADMIN-001** – **BL-ADMIN-006**) |
@@ -251,19 +251,20 @@ Tactical **order of work** for open and scheduled items in [backlog.md](backlog.
 
 ---
 
-### Wave 11 — Admin Terminology Management 📋 *(planned / ready for implementation)*
+### Wave 11 — Admin Terminology Management ✅ *(closed 2026-12-08)*
 
-**Status:** open
+**Status:** completed
 
 **Spec:** [Admin Terminology Management — Technical Specification](../admin-terminology-specification.md)
 
 **Impact:** [Editorial Surface & Moderation](backlog.md#editorial-surface--moderation) + [AI Answer Engine & Evaluation](backlog.md#ai-answer-engine--evaluation).
 
-**Planned Scope:**
+**Shipped:**
 - **Firestore & Storage Layer**: `TerminologyRule` schema (`avoid_term`, `preferred_term`, `note`, `is_active`) in `terminology_rules` collection with `MemoryStorage` / `FirestoreStorage` parity and one-time 5-rule default seed (`Tuhan` → `Allah`, `Yesus` → `Isa Al-Masih`, `Jesus` → `Isa Al-Masih`, `sorga` → `surga`, `kasih karunia` → `rahmat`), all fully editable and deletable.
 - **3-Layer AI Enforcement (AI answers only)**: Dynamic prompt injection (`composer.txt`, `repair.txt`), deterministic case-preserving whole-word longest-first auto-replace + compound cleanup (`services/terminology.py`), and dynamic V2 validator safety net while keeping the existing required-term check (`Allah` / `Isa Al-Masih`). Curated editor and corpus ingestion remain unchanged.
 - **Admin API & Portal UI**: Dedicated **`Terminologi`** (`/terminologi`) sidebar page with search, Add/Edit/Delete, Active toggle, audit logging, instant cache invalidation, and live **`Uji Teks`** preview (`POST /admin/terminology/preview`). Editable by `editor` & `super_admin`; read-only for `reviewer`.
+- Verified with 157 passing backend pytest tests (`tests/test_terminology.py`), `ruff`, `web/admin` typecheck, and static Nuxt build.
 
 | ID | Title | Status |
 |----|-------|--------|
-| **BL-ADMIN-012** | Admin Terminology Management (`/terminologi`) & dynamic 3-layer AI answer normalization | open |
+| ~~**BL-ADMIN-012**~~ | ~~Admin Terminology Management (`/terminologi`) & dynamic 3-layer AI answer normalization~~ | completed |

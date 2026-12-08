@@ -20,6 +20,7 @@ from models import (
     QuestionCluster,
     Session,
     SystemConfig,
+    TerminologyRule,
     Topic,
     User,
 )
@@ -186,3 +187,12 @@ class Storage(Protocol):
 
     # --- retention purge (F-37) ----------------------------------------------
     async def purge_questions_older_than(self, cutoff: datetime) -> int: ...
+
+    # --- terminology rules (BL-ADMIN-012) ------------------------------------
+    async def list_terminology_rules(self) -> list[TerminologyRule]: ...
+
+    async def get_terminology_rule(self, rule_id: str) -> TerminologyRule | None: ...
+
+    async def save_terminology_rule(self, rule: TerminologyRule) -> None: ...
+
+    async def delete_terminology_rule(self, rule_id: str) -> None: ...

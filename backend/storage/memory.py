@@ -23,6 +23,7 @@ from models import (
     QuestionCluster,
     Session,
     SystemConfig,
+    TerminologyRule,
     Topic,
     User,
 )
@@ -55,6 +56,7 @@ class MemoryStorage:
         self._flagged_chunks: dict[str, FlaggedChunk] = {}
         self._audit_logs: list[AdminAuditLog] = []
         self._clusters: dict[str, QuestionCluster] = {}
+        self._terminology_rules: dict[str, TerminologyRule] = {}
         self._chunks: int = 0
         self._lock = asyncio.Lock()
 
@@ -400,6 +402,22 @@ class MemoryStorage:
         for qid in to_delete:
             del self._questions[qid]
         return len(to_delete)
+
+    # --- terminology rules (BL-ADMIN-012) ------------------------------------
+
+    async def list_terminology_rules(self) -> list[TerminologyRule]:
+        rules = list(self._terminology_rules.values())
+        rules.sort(key=lambda r: (r.created_at, r.avoid_term.casefold()))
+        return rules
+
+    async def get_terminology_rule(self, rule_id: str) -> TerminologyRule | None:
+        return self._terminology_rules.get(rule_id)
+
+    async def save_terminology_rule(self, rule: TerminologyRule) -> None:
+        self._terminology_rules[rule.id] = rule
+
+    async def delete_terminology_rule(self, rule_id: str) -> None:
+        self._terminology_rules.pop(rule_id, None)
 
     # --- test helpers --------------------------------------------------------
 

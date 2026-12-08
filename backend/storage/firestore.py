@@ -27,6 +27,7 @@ from models import (
     QuestionCluster,
     Session,
     SystemConfig,
+    TerminologyRule,
     Topic,
     User,
 )
@@ -45,6 +46,7 @@ SYSTEM_CONFIG = "system_config"
 ADMIN_USERS = "admin_users"
 AUDIT_LOGS = "audit_logs"
 CLUSTERS = "clusters"
+TERMINOLOGY_RULES = "terminology_rules"
 
 
 class FirestoreStorage:
@@ -594,3 +596,24 @@ class FirestoreStorage:
             await batch.commit()
 
         return deleted
+
+    # --- terminology rules (BL-ADMIN-012) ------------------------------------
+
+    async def list_terminology_rules(self) -> list[TerminologyRule]:
+        rules: list[TerminologyRule] = []
+        async for doc in self._db.collection(TERMINOLOGY_RULES).stream():
+            rules.append(TerminologyRule(**doc.to_dict()))
+        rules.sort(key=lambda r: (r.created_at, r.avoid_term.casefold()))
+        return rules
+
+    async def get_terminology_rule(self, rule_id: str) -> TerminologyRule | None:
+        snap = await self._db.collection(TERMINOLOGY_RULES).document(rule_id).get()
+        if not snap.exists:
+            return None
+        return TerminologyRule(**snap.to_dict())
+
+    async def save_terminology_rule(self, rule: TerminologyRule) -> None:
+        await self._db.collection(TERMINOLOGY_RULES).document(rule.id).set(rule.model_dump())
+
+    async def delete_terminology_rule(self, rule_id: str) -> None:
+        await self._db.collection(TERMINOLOGY_RULES).document(rule_id).delete()
